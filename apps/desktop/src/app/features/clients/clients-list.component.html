@@ -1,0 +1,609 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="code text-aicTealDeep">CRM · CLIENT INTELLIGENCE</p>
+      <h1 class="mt-1 text-2xl font-semibold text-aicNavy">Clientes</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ total() }} registrados · {{ empresas() }} empresas o entidades · {{ naturales() }} personas naturales
+        @if (withoutRuc() > 0) {
+          <span class="ml-1 font-medium text-amber-700">· {{ withoutRuc() }} sin RUC</span>
+        }
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="chip chip-teal">
+        <mat-icon class="!h-3.5 !w-3.5 !text-sm">auto_awesome</mat-icon>
+        ML activo
+      </span>
+      @if (canCreate()) {
+        <button type="button" class="btn-primary" (click)="openNew()">
+          <mat-icon class="!h-5 !w-5 !text-xl">person_add</mat-icon>
+          Nuevo cliente
+        </button>
+      }
+    </div>
+  </div>
+
+  <section class="rise panel overflow-hidden border-aicNavy/20" style="--i: 1">
+    <div class="grid lg:grid-cols-[1.35fr_1fr]">
+      <div class="grid-paper relative overflow-hidden bg-aicNavy p-5 text-white sm:p-6">
+        <span class="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[20px] border-white/5" aria-hidden="true"></span>
+        <div class="relative flex items-center gap-2">
+          <span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-aicTealSoft">
+            <mat-icon class="!h-4 !w-4 !text-base">auto_awesome</mat-icon>
+          </span>
+          <p class="code !text-aicTealSoft">MACHINE LEARNING · CARTERA</p>
+        </div>
+        <h2 class="relative mt-3 text-xl font-semibold leading-snug">{{ mlHeadline() }}</h2>
+        <p class="relative mt-1 max-w-xl text-sm leading-relaxed text-white/65">{{ mlDetail() }}</p>
+        <div class="relative mt-4 flex flex-wrap items-center gap-2">
+          @if (total() > 0) {
+            <button type="button" class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium transition hover:bg-white/15"
+                    (click)="toggleAttention()">
+              {{ attentionOnly() ? 'Ver toda la cartera' : 'Ver ' + highPriority() + ' prioritarias' }}
+              <mat-icon class="!h-4 !w-4 !text-base">arrow_forward</mat-icon>
+            </button>
+          }
+          <span class="text-xs text-white/50">{{ openQuotes() }} cotizaciones abiertas</span>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 sm:p-6">
+        <div class="flex items-center gap-5">
+          <div class="relative grid h-28 w-28 shrink-0 place-items-center rounded-full" [style.background]="portfolioRing()">
+            <div class="grid h-[88px] w-[88px] place-items-center rounded-full bg-white text-center">
+              <div>
+                <p class="figure text-2xl">{{ avgScore() }}%</p>
+                <p class="text-[10px] font-medium uppercase tracking-wide text-slate-400">propensión media</p>
+              </div>
+            </div>
+          </div>
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2">
+              <span class="text-[11px] text-amber-800">Prioridad alta</span>
+              <span class="figure text-base text-amber-800">{{ highPriority() }}</span>
+            </div>
+            <div class="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2">
+              <span class="text-[11px] text-red-700">En riesgo</span>
+              <span class="figure text-base text-red-700">{{ atRisk() }}</span>
+            </div>
+            <div class="flex items-center justify-between rounded-lg bg-aicTealSoft px-3 py-2">
+              <span class="text-[11px] text-aicTealDeep">Valor cartera</span>
+              <span class="figure text-base text-aicTealDeep">{{ moneyOf(contractValue()) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-medium text-slate-500">Distribución por segmento</p>
+            <p class="text-[11px] text-slate-400">{{ total() }} cuentas</p>
+          </div>
+          <div class="mt-2 flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+            @for (s of segmentDistribution(); track s.key) {
+              @if (s.count > 0) {
+                <span [style.width.%]="s.pct" [class]="s.color" [attr.title]="s.label + ': ' + s.count"></span>
+              }
+            }
+          </div>
+          <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            @for (s of segmentDistribution(); track s.key) {
+              @if (s.count > 0) {
+                <span class="flex items-center gap-1 text-[10px] text-slate-500">
+                  <span class="h-1.5 w-1.5 rounded-full" [class]="s.color"></span>
+                  {{ s.label }} <span class="font-medium text-slate-700">{{ s.count }}</span>
+                </span>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (topAccounts().length > 0) {
+      <div class="border-t border-line bg-slate-50/70 px-5 py-4 sm:px-6">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Cuentas para actuar primero</p>
+          @if (highPriority() > 0 || attentionOnly()) {
+            <button type="button" class="text-xs font-medium text-aicTealDeep hover:underline" (click)="toggleAttention()">
+              {{ attentionOnly() ? 'Ver toda la cartera' : 'Ver prioritarias' }}
+            </button>
+          }
+        </div>
+        <div class="mt-2 grid gap-2 sm:grid-cols-3">
+          @for (c of topAccounts(); track c.id) {
+            <button type="button" class="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2.5 text-left transition hover:border-aicTeal/60"
+                    (click)="openDetail(c)">
+              <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[10px] font-semibold"
+                    [class]="c.client_type === 'empresa' ? 'bg-aicNavy text-white' : 'bg-aicTealSoft text-aicTealDeep'">
+                {{ initials(c.displayName) }}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-xs font-semibold text-aicNavy">{{ c.displayName }}</span>
+                <span class="block truncate text-[10px] text-slate-500">{{ c.intelligence.nextAction }}</span>
+              </span>
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full" [style.background]="scoreRing(c)"
+                    [attr.title]="'Propensión ' + c.intelligence.score + '%'">
+                <span class="grid h-6 w-6 place-items-center rounded-full bg-white text-[10px] font-semibold text-aicNavy">
+                  {{ c.intelligence.score }}
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <div class="rise grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style="--i: 2">
+    <button type="button" class="card-lift panel flex items-center gap-3 p-4 text-left"
+            [style.border-color]="typeFilter() === 'todos' && !onlyApp() && !attentionOnly() ? '#99F6E4' : null"
+            [style.background]="typeFilter() === 'todos' && !onlyApp() && !attentionOnly() ? '#F0FDFA' : null"
+            [attr.aria-pressed]="typeFilter() === 'todos' && !onlyApp() && !attentionOnly()" (click)="showAll()">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicNavy/5 text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">groups</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Todos</p>
+        <p class="figure text-xl">{{ total() }}</p>
+      </div>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-3 p-4 text-left"
+            [style.border-color]="typeFilter() === 'empresa' && !onlyApp() && !attentionOnly() ? '#99F6E4' : null"
+            [style.background]="typeFilter() === 'empresa' && !onlyApp() && !attentionOnly() ? '#F0FDFA' : null"
+            [attr.aria-pressed]="typeFilter() === 'empresa' && !onlyApp() && !attentionOnly()" (click)="showType('empresa')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicNavy text-white">
+        <mat-icon class="!h-5 !w-5 !text-xl">business</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Empresas</p>
+        <p class="figure text-xl">{{ empresas() }}</p>
+      </div>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-3 p-4 text-left"
+            [style.border-color]="typeFilter() === 'natural' && !onlyApp() && !attentionOnly() ? '#99F6E4' : null"
+            [style.background]="typeFilter() === 'natural' && !onlyApp() && !attentionOnly() ? '#F0FDFA' : null"
+            [attr.aria-pressed]="typeFilter() === 'natural' && !onlyApp() && !attentionOnly()" (click)="showType('natural')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">person</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Personas</p>
+        <p class="figure text-xl">{{ naturales() }}</p>
+      </div>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-3 p-4 text-left"
+            [style.border-color]="onlyApp() ? '#A7F3D0' : null"
+            [style.background]="onlyApp() ? '#ECFDF5' : null"
+            [attr.aria-pressed]="onlyApp()" (click)="toggleApp()">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">verified_user</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Con acceso a la app</p>
+        <p class="figure text-xl">{{ withApp() }}</p>
+      </div>
+    </button>
+  </div>
+
+  @if (showForm()) {
+    <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+         (click)="closeForm()" role="presentation">
+      <section class="drawer-panel flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+               aria-label="Formulario de cliente" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+          <div>
+            <p class="code">{{ editingId() ? 'EDITAR FICHA' : 'NUEVA FICHA' }}</p>
+            <h2 class="mt-1 text-lg font-semibold text-aicNavy">{{ editingId() ? 'Editar cliente' : 'Registrar cliente' }}</h2>
+            <p class="mt-1 text-xs text-slate-500">Empresa o entidad con RUC, o persona natural solo con nombre.</p>
+          </div>
+          <button type="button" (click)="closeForm()" aria-label="Cerrar formulario"
+                  class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 px-5 py-5 sm:px-6">
+          <div class="seg mb-5" role="tablist">
+            <button type="button" role="tab" class="seg-item" [class.is-active]="form.client_type === 'empresa'"
+                    [attr.aria-selected]="form.client_type === 'empresa'" (click)="setType('empresa')">Empresa o entidad</button>
+            <button type="button" role="tab" class="seg-item" [class.is-active]="form.client_type === 'natural'"
+                    [attr.aria-selected]="form.client_type === 'natural'" (click)="setType('natural')">Persona natural</button>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            @if (form.client_type === 'empresa') {
+              <div class="sm:col-span-2">
+                <label class="label" for="company">Razón social</label>
+                <input id="company" class="field" [(ngModel)]="form.company_name" placeholder="Municipalidad, constructora, inmobiliaria..." />
+              </div>
+              <div>
+                <label class="label" for="ruc">RUC</label>
+                <input id="ruc" class="field font-mono" inputmode="numeric" maxlength="11" placeholder="11 dígitos"
+                       [ngModel]="form.document_number" (ngModelChange)="onDocumentInput($event)" />
+              </div>
+              <div>
+                <label class="label" for="contact">Persona de contacto (opcional)</label>
+                <input id="contact" class="field" [(ngModel)]="form.full_name" />
+              </div>
+            } @else {
+              <div class="sm:col-span-2">
+                <label class="label" for="fullname">Nombre completo</label>
+                <input id="fullname" class="field" [(ngModel)]="form.full_name" />
+                <p class="hint">A una persona natural solo se le pide el nombre.</p>
+              </div>
+            }
+            <div>
+              <label class="label" for="phone">Teléfono (opcional)</label>
+              <input id="phone" class="field" [(ngModel)]="form.phone" placeholder="+51 9XX XXX XXX" />
+            </div>
+            <div>
+              <label class="label" for="email">Correo (opcional)</label>
+              <input id="email" type="email" class="field" [(ngModel)]="form.email" placeholder="correo@ejemplo.com" />
+              <p class="hint">Solo hace falta si va a usar la app: así su cuenta se vincula a esta ficha.</p>
+            </div>
+          </div>
+
+          @if (formError()) { <p class="form-error mt-4" role="alert">{{ formError() }}</p> }
+        </div>
+
+        <div class="sticky bottom-0 flex flex-wrap gap-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          <button type="button" class="btn-primary flex-1 sm:flex-none" [disabled]="isSaving()" (click)="save()">
+            {{ isSaving() ? 'Guardando...' : (editingId() ? 'Guardar cambios' : 'Registrar cliente') }}
+          </button>
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancelar</button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <div class="rise flex flex-wrap items-center gap-3" style="--i: 3">
+    <div class="relative w-full max-w-xs">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+      <input class="field !pl-10" placeholder="Buscar por nombre, RUC, correo o teléfono" aria-label="Buscar clientes"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+
+    <div class="seg" role="tablist">
+      @for (f of typeFilters; track f.key) {
+        <button type="button" role="tab" class="seg-item" [class.is-active]="typeFilter() === f.key && !onlyApp() && !attentionOnly()"
+                [attr.aria-selected]="typeFilter() === f.key && !onlyApp() && !attentionOnly()" (click)="f.key === 'todos' ? showAll() : showType(f.key)">
+          {{ f.label }}
+        </button>
+      }
+    </div>
+
+    <div class="w-48">
+      <select class="field" aria-label="Ordenar clientes" [ngModel]="sortMode()" (ngModelChange)="sortMode.set($event)">
+        @for (option of sortOptions; track option.key) {
+          <option [value]="option.key">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (attentionOnly()) {
+      <button type="button" class="chip chip-warn" (click)="toggleAttention()" aria-label="Quitar filtro de prioridad alta">
+        Alta prioridad
+        <mat-icon class="!h-3.5 !w-3.5 !text-sm">close</mat-icon>
+      </button>
+    }
+
+    @if (search() || typeFilter() !== 'todos' || onlyApp() || attentionOnly()) {
+      <button type="button" class="btn-ghost btn-sm" (click)="clearFilters()">Limpiar</button>
+    }
+
+    <span class="ml-auto text-xs text-slate-500">
+      {{ visible().length }} {{ visible().length === 1 ? 'resultado' : 'resultados' }}
+    </span>
+  </div>
+
+  @if (isLoading()) {
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-[360px]"></div> }
+    </div>
+  } @else if (visible().length === 0) {
+    <section class="panel px-6 py-12 text-center">
+      <p class="text-sm text-slate-500">
+        {{ total() === 0 ? 'Todavía no hay clientes registrados.' : 'Ningún cliente coincide con los filtros.' }}
+      </p>
+      @if (total() > 0) {
+        <button type="button" class="btn-ghost btn-sm mt-4" (click)="clearFilters()">Ver todos</button>
+      }
+    </section>
+  } @else {
+    <div class="rise grid gap-4 md:grid-cols-2 xl:grid-cols-3" style="--i: 4">
+      @for (c of visible(); track c.id) {
+        <article class="card-lift panel flex flex-col overflow-hidden">
+          <div class="relative border-b border-line px-5 pb-4 pt-5" [class]="segmentHeader(c)">
+            <span class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border-[14px] border-white/50" aria-hidden="true"></span>
+
+            <div class="relative flex items-start justify-between gap-3">
+              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xs font-semibold"
+                    [class]="c.client_type === 'empresa' ? 'bg-aicNavy text-white' : 'bg-white text-aicTealDeep shadow-sm'">
+                {{ initials(c.displayName) }}
+              </span>
+              <div class="grid h-12 w-12 shrink-0 place-items-center rounded-full p-[4px]"
+                   [style.background]="scoreRing(c)" [attr.title]="'Propensión ' + c.intelligence.score + '%'">
+                <span class="grid h-full w-full place-items-center rounded-full bg-white text-xs font-semibold tabular-nums text-aicNavy">
+                  {{ c.intelligence.score }}
+                </span>
+              </div>
+            </div>
+
+            <h2 class="relative mt-4 truncate text-[15px] font-semibold text-aicNavy">{{ c.displayName }}</h2>
+            <p class="relative mt-0.5 truncate text-xs text-slate-500">{{ typeLabel(c) }}</p>
+
+            <div class="relative mt-2 flex flex-wrap items-center gap-1.5">
+              <span class="chip" [class]="segmentTone(c.intelligence.segment)">
+                <mat-icon class="!h-3.5 !w-3.5 !text-sm">auto_awesome</mat-icon>
+                {{ segmentLabel(c.intelligence.segment) }}
+              </span>
+              <span class="chip" [class]="priorityTone(c.intelligence.priority)">{{ priorityLabel(c.intelligence.priority) }}</span>
+              <span class="chip" [class]="c.hasAccount ? 'chip-teal' : 'chip-neutral'">
+                {{ c.hasAccount ? 'App vinculada' : 'Sin app' }}
+              </span>
+              @if (c.client_type === 'empresa' && !c.document_number) {
+                <span class="chip chip-warn">Falta RUC</span>
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-1 flex-col gap-4 p-5">
+            <div class="space-y-1.5 text-xs text-slate-500">
+              <p class="flex min-w-0 items-center gap-1.5">
+                <mat-icon class="!h-4 !w-4 !text-base text-slate-400">badge</mat-icon>
+                <span class="truncate">
+                  {{ c.client_type === 'empresa' ? (c.document_number ? 'RUC ' + c.document_number : 'RUC pendiente') : 'Persona natural' }}
+                </span>
+              </p>
+              <p class="flex min-w-0 items-center gap-1.5">
+                <mat-icon class="!h-4 !w-4 !text-base text-slate-400">alternate_email</mat-icon>
+                <span class="truncate">{{ contactOf(c) }}</span>
+              </p>
+              <p class="flex min-w-0 items-center gap-1.5">
+                <mat-icon class="!h-4 !w-4 !text-base text-slate-400">schedule</mat-icon>
+                <span>Actividad {{ lastActivityOf(c) }}</span>
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 divide-x divide-line rounded-xl border border-line bg-slate-50/80 py-2.5">
+              <div class="px-3">
+                <p class="figure text-base">{{ c.projectCount }}</p>
+                <p class="text-[10px] text-slate-500">Proyectos</p>
+              </div>
+              <div class="px-3">
+                <p class="figure text-base">{{ c.contractCount }}</p>
+                <p class="text-[10px] text-slate-500">Contratos</p>
+              </div>
+              <div class="px-3">
+                <p class="figure text-base">{{ c.quoteCount }}</p>
+                <p class="text-[10px] text-slate-500">Cotizaciones</p>
+              </div>
+            </div>
+
+            <div class="mt-auto rounded-xl border px-3.5 py-3"
+                 [class]="c.intelligence.segment === 'riesgo' ? 'border-amber-200 bg-amber-50/70' : 'border-line bg-slate-50/60'">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  ML · {{ c.intelligence.score }}% propensión
+                </p>
+                <p class="text-[10px] font-medium" [class]="riskTone(c.intelligence.risk)">
+                  Riesgo {{ riskLabel(c.intelligence.risk) }} {{ c.intelligence.risk }}%
+                </p>
+              </div>
+              <p class="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-aicNavy">{{ c.intelligence.nextAction }}</p>
+              <div class="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
+                <div class="h-full rounded-full bg-aicTeal transition-all duration-700" [style.width.%]="c.intelligence.score"></div>
+              </div>
+            </div>
+          </div>
+
+          <footer class="flex items-center gap-2 border-t border-line bg-slate-50/60 px-4 py-3">
+            <button type="button" class="btn-primary btn-sm flex-1" (click)="openDetail(c)">
+              Ver ficha
+              <mat-icon class="!h-4 !w-4 !text-base">arrow_forward</mat-icon>
+            </button>
+            @if (canQuote()) {
+              <button type="button" class="btn-ghost btn-sm !px-2.5" (click)="newQuotation(c)" [attr.aria-label]="'Nueva cotización para ' + c.displayName">
+                <mat-icon class="!h-4 !w-4 !text-base">request_quote</mat-icon>
+              </button>
+            }
+            @if (canEdit()) {
+              <button type="button" class="btn-ghost btn-sm !px-2.5" (click)="openEdit(c)" [attr.aria-label]="'Editar ' + c.displayName">
+                <mat-icon class="!h-4 !w-4 !text-base">edit</mat-icon>
+              </button>
+            }
+          </footer>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (selectedClient(); as c) {
+  <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+       (click)="closeDetail()" role="presentation">
+    <section class="drawer-panel flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:rounded-2xl"
+             role="dialog" aria-modal="true" aria-label="Ficha del cliente" (click)="$event.stopPropagation()">
+      <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-sm font-semibold"
+                [class]="c.client_type === 'empresa' ? 'bg-aicNavy text-white' : 'bg-aicTealSoft text-aicTealDeep'">
+            {{ initials(c.displayName) }}
+          </span>
+          <div class="min-w-0">
+            <p class="code">FICHA DEL CLIENTE</p>
+            <h2 class="mt-0.5 truncate text-lg font-semibold text-aicNavy">{{ c.displayName }}</h2>
+            <p class="truncate text-xs text-slate-500">{{ typeLabel(c) }}</p>
+          </div>
+        </div>
+        <button type="button" (click)="closeDetail()" aria-label="Cerrar ficha"
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+          <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+        </button>
+      </header>
+
+      <div class="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="chip" [class]="segmentTone(c.intelligence.segment)">
+            <mat-icon class="!h-3.5 !w-3.5 !text-sm">auto_awesome</mat-icon>
+            {{ segmentLabel(c.intelligence.segment) }}
+          </span>
+          <span class="chip" [class]="priorityTone(c.intelligence.priority)">{{ priorityLabel(c.intelligence.priority) }}</span>
+          <span class="chip" [class]="c.hasAccount ? 'chip-teal' : 'chip-neutral'">
+            {{ c.hasAccount ? 'Cuenta vinculada' : 'Sin acceso a la app' }}
+          </span>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-aicNavy/10 bg-aicNavy text-white">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-4 py-4">
+            <div class="flex items-center gap-2">
+              <span class="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-aicTealSoft">
+            <mat-icon class="!h-4 !w-4 !text-base">auto_awesome</mat-icon>
+              </span>
+              <div>
+                <p class="code !text-aicTealSoft">MACHINE LEARNING</p>
+                <p class="text-sm font-medium">Scoring explicable de la cuenta</p>
+              </div>
+            </div>
+            <div class="grid h-14 w-14 place-items-center rounded-full p-[4px]" [style.background]="scoreRing(c)">
+              <span class="grid h-full w-full place-items-center rounded-full bg-white text-sm font-semibold tabular-nums text-aicNavy">
+                {{ c.intelligence.score }}
+              </span>
+            </div>
+          </div>
+
+          <div class="grid gap-4 px-4 py-4 sm:grid-cols-2">
+            <div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-white/60">Propensión de cierre</span>
+                <span class="font-semibold tabular-nums text-white">{{ c.intelligence.score }}%</span>
+              </div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div class="h-full rounded-full bg-aicTeal" [style.width.%]="c.intelligence.score"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-white/60">Riesgo de inactividad</span>
+                <span class="font-semibold tabular-nums"
+                      [class]="c.intelligence.risk >= 65 ? 'text-amber-300' : c.intelligence.risk >= 40 ? 'text-amber-200' : 'text-emerald-300'">
+                  {{ c.intelligence.risk }}%
+                </span>
+              </div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div class="h-full rounded-full" [class]="c.intelligence.risk >= 65 ? 'bg-amber-400' : c.intelligence.risk >= 40 ? 'bg-amber-300' : 'bg-emerald-400'"
+                     [style.width.%]="c.intelligence.risk"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mx-4 mb-4 rounded-xl border border-white/10 bg-white/5 px-3.5 py-3">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-aicTealSoft">Siguiente mejor acción</p>
+            <p class="mt-1 text-sm font-medium leading-snug">{{ c.intelligence.nextAction }}</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/10 px-4 py-4 sm:grid-cols-3">
+            @for (factor of c.intelligence.factors; track factor.label) {
+              <div>
+                <p class="text-[10px] text-white/50">{{ factor.label }}</p>
+                <p class="mt-0.5 truncate text-xs font-medium" [class]="factor.impact === 'up' ? 'text-emerald-300' : factor.impact === 'down' ? 'text-amber-300' : 'text-white/80'">
+                  {{ factor.value }}
+                </p>
+              </div>
+            }
+          </div>
+        </div>
+
+        <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt class="text-xs text-slate-500">Documento</dt>
+            <dd class="mt-0.5 font-medium text-ink">
+              {{ c.document_number ? ((c.document_type || 'DOC') + ' ' + c.document_number) : 'Sin documento' }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-xs text-slate-500">Correo</dt>
+            <dd class="mt-0.5 truncate font-medium text-ink">{{ c.email || 'Sin correo' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Teléfono</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ c.phone || 'Sin teléfono' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Última actividad</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ lastActivityOf(c) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Registrado</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ dateOf(c.created_at) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Acceso a la app</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ c.hasAccount ? 'Vinculado' : 'Sin cuenta' }}</dd>
+          </div>
+        </dl>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="rounded-xl border border-line bg-slate-50 px-3.5 py-3">
+            <p class="text-[11px] text-slate-500">Proyectos</p>
+            <p class="figure mt-0.5 text-lg">{{ c.projectCount }}</p>
+            <p class="text-[10px] text-slate-400">{{ c.activeProjectCount }} activos</p>
+          </div>
+          <div class="rounded-xl border border-line bg-slate-50 px-3.5 py-3">
+            <p class="text-[11px] text-slate-500">Contratos</p>
+            <p class="figure mt-0.5 text-lg">{{ c.contractCount }}</p>
+            <p class="truncate text-[10px] text-slate-400">{{ moneyOf(c.contractValue) }}</p>
+          </div>
+          <div class="rounded-xl border border-line bg-slate-50 px-3.5 py-3">
+            <p class="text-[11px] text-slate-500">Cotizaciones</p>
+            <p class="figure mt-0.5 text-lg">{{ c.quoteCount }}</p>
+            <p class="text-[10px] text-slate-400">{{ c.openQuoteCount }} abiertas</p>
+          </div>
+          <div class="rounded-xl border border-line bg-slate-50 px-3.5 py-3">
+            <p class="text-[11px] text-slate-500">Avance portafolio</p>
+            <p class="figure mt-0.5 text-lg">{{ (c.avgProgress * 100).toFixed(0) }}%</p>
+            <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-200">
+              <div class="h-full rounded-full bg-aicTeal" [style.width.%]="c.avgProgress * 100"></div>
+            </div>
+          </div>
+        </div>
+
+        @if (c.client_type === 'empresa' && !c.document_number) {
+          <p class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+            Esta empresa todavía no tiene RUC. Edita la ficha para completarlo y mejorar la calidad del scoring.
+          </p>
+        }
+
+        @if (!c.email) {
+          <p class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+            Sin correo no se puede vincular una cuenta de la app. Añádelo para activar el seguimiento digital.
+          </p>
+        }
+      </div>
+
+      <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-slate-50/70 px-5 py-4 sm:px-6">
+        @if (canQuote()) {
+          <button type="button" class="btn-primary" (click)="newQuotation(c)">
+            <mat-icon class="!h-5 !w-5 !text-xl">request_quote</mat-icon>
+            Nueva cotización
+          </button>
+        }
+        @if (canSeeContracts()) {
+          <button type="button" class="btn-ghost" (click)="viewContracts(c)">
+            <mat-icon class="!h-5 !w-5 !text-xl">description</mat-icon>
+            Ver contratos
+          </button>
+        }
+        @if (canEdit()) {
+          <button type="button" class="btn-ghost" (click)="openEdit(c)">
+            <mat-icon class="!h-5 !w-5 !text-xl">edit</mat-icon>
+            Editar ficha
+          </button>
+        }
+        <span class="flex-1"></span>
+        <button type="button" class="btn-ghost" (click)="closeDetail()">Cerrar</button>
+      </footer>
+    </section>
+  </div>
+}

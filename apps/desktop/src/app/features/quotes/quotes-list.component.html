@@ -1,0 +1,585 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Cotizaciones</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ counts().todas }} solicitudes · {{ counts().en_revision }} por responder
+        @if (pendingArea() > 0) {
+          <span class="mx-1.5 text-slate-300">/</span>
+          {{ pendingArea().toLocaleString('es-PE', { maximumFractionDigits: 2 }) }} m² en evaluación
+        }
+        @if (pendingTotal() > 0) {
+          <span class="mx-1.5 text-slate-300">/</span>
+          {{ moneyOf(pendingTotal()) }} por cotizar
+        }
+      </p>
+    </div>
+    @if (canCreate()) {
+      <button type="button" class="btn-primary" (click)="openNew()">
+        <mat-icon class="!h-5 !w-5 !text-xl">add</mat-icon>
+        Nueva cotización
+      </button>
+    }
+  </div>
+
+  <div class="rise grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style="--i: 1">
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [style.border-color]="filter() === 'en_revision' ? '#FCD34D' : null"
+            [style.background]="filter() === 'en_revision' ? '#FFFBEB' : null"
+            [attr.aria-pressed]="filter() === 'en_revision'" (click)="filter.set('en_revision')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-amber-50 text-amber-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">pending_actions</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Por responder</p>
+        <p class="figure text-xl">{{ counts().en_revision }}</p>
+      </div>
+      <mat-icon class="ml-auto !h-5 !w-5 !text-xl text-amber-500/70">chevron_right</mat-icon>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [style.border-color]="filter() === 'aprobada' ? '#A7F3D0' : null"
+            [style.background]="filter() === 'aprobada' ? '#ECFDF5' : null"
+            [attr.aria-pressed]="filter() === 'aprobada'" (click)="filter.set('aprobada')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">task_alt</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Aprobadas</p>
+        <p class="figure text-xl">{{ counts().aprobada }}</p>
+      </div>
+      <mat-icon class="ml-auto !h-5 !w-5 !text-xl text-emerald-500/70">chevron_right</mat-icon>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [style.border-color]="filter() === 'rechazada' ? '#FECACA' : null"
+            [style.background]="filter() === 'rechazada' ? '#FEF2F2' : null"
+            [attr.aria-pressed]="filter() === 'rechazada'" (click)="filter.set('rechazada')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-red-50 text-red-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">block</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Rechazadas</p>
+        <p class="figure text-xl">{{ counts().rechazada }}</p>
+      </div>
+      <mat-icon class="ml-auto !h-5 !w-5 !text-xl text-red-400/70">chevron_right</mat-icon>
+    </button>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">payments</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Monto por responder</p>
+        <p class="figure text-xl">{{ moneyOf(pendingTotal()) }}</p>
+      </div>
+    </div>
+  </div>
+
+  @if (showForm()) {
+    <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+         (click)="closeForm()" role="presentation">
+      <section id="quote-form" class="drawer-panel flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+               aria-label="Formulario de cotización" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+          <div>
+            <p class="code">{{ editingId() ? 'EDITAR SOLICITUD' : 'NUEVA SOLICITUD' }}</p>
+            <h2 class="mt-1 text-lg font-semibold text-aicNavy">{{ editingId() ? 'Editar cotización' : 'Registrar cotización' }}</h2>
+            <p class="mt-1 text-xs text-slate-500">La solicitud entra a revisión para Gerencia.</p>
+          </div>
+          <button type="button" (click)="closeForm()" aria-label="Cerrar formulario"
+                  class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 px-5 py-5 sm:px-6">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="label" for="quote-client">Cliente</label>
+              <select id="quote-client" class="field" [(ngModel)]="form.client_id">
+                <option value="" disabled>Selecciona un cliente</option>
+                @for (c of clientOptions(); track c.id) {
+                  <option [value]="c.id">
+                    {{ nameOf(c) }}{{ c.document_number ? ' — ' + c.document_type + ' ' + c.document_number : '' }}
+                  </option>
+                }
+              </select>
+              @if (clientOptions().length === 0) {
+                <p class="hint">No hay clientes registrados. Crea primero la ficha en Clientes.</p>
+              }
+            </div>
+
+            <div class="sm:col-span-2">
+              <p class="label">Línea de servicio</p>
+              <div class="seg" role="tablist">
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.tipo === 'BIM'"
+                        [attr.aria-selected]="form.tipo === 'BIM'" (click)="form.tipo = 'BIM'">
+                  Consultoría BIM
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.tipo === 'OBRA'"
+                        [attr.aria-selected]="form.tipo === 'OBRA'" (click)="form.tipo = 'OBRA'">
+                  Obra civil
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.tipo === 'ALQUILER'"
+                        [attr.aria-selected]="form.tipo === 'ALQUILER'" (click)="form.tipo = 'ALQUILER'">
+                  Alquiler
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.tipo === 'MIXTO'"
+                        [attr.aria-selected]="form.tipo === 'MIXTO'" (click)="form.tipo = 'MIXTO'">
+                  Mixto
+                </button>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="label" for="quote-service">Servicio del catálogo (opcional)</label>
+              <select id="quote-service" class="field" [(ngModel)]="form.servicio_id" (ngModelChange)="onServicioChange()">
+                <option value="">Sin servicio de catálogo</option>
+                @for (servicio of servicios(); track servicio.id) {
+                  <option [value]="servicio.id">{{ servicio.codigo }} · {{ servicio.nombre }} ({{ servicio.unidad }})</option>
+                }
+              </select>
+              @if (form.servicio_id && form.servicio_precio_referencial != null) {
+                <p class="hint">
+                  Precio referencial del catálogo: {{ moneyOf(form.servicio_precio_referencial, form.moneda) }}
+                  por {{ unidadLabel(form.servicio_unidad) }}. Se congela al guardar.
+                </p>
+              }
+              @if (referenciaSeleccionada(); as referencia) {
+                <p class="hint">
+                  Mercado Perú 2026: {{ moneyOf(referencia.rango_min || 0, form.moneda) }} –
+                  {{ moneyOf(referencia.rango_max || 0, form.moneda) }} / {{ unidadLabel(referencia.unidad) }} ·
+                  Detracción {{ (referencia.detraccion_porcentaje * 100).toFixed(0) }}%.
+                </p>
+              }
+            </div>
+
+            <div>
+              <label class="label" for="quote-price">Precio unitario (sin IGV)</label>
+              <input id="quote-price" class="field" inputmode="decimal" [(ngModel)]="form.precio_unitario"
+                     placeholder="Ej. 25.00" />
+            </div>
+            <div>
+              <label class="label" for="quote-qty">Cantidad / metrado</label>
+              <input id="quote-qty" class="field" inputmode="decimal" [(ngModel)]="form.cantidad"
+                     placeholder="Ej. 1250.50" />
+            </div>
+            <div>
+              <label class="label" for="quote-currency">Moneda</label>
+              <select id="quote-currency" class="field" [(ngModel)]="form.moneda">
+                <option value="PEN">PEN — Soles</option>
+                <option value="USD">USD — Dólares</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="quote-zona">Zona de precios</label>
+              <select id="quote-zona" class="field" [ngModel]="mercado.zona()" (ngModelChange)="setZona($event)">
+                @for (zona of zonas; track zona.value) {
+                  <option [value]="zona.value">{{ zona.shortLabel }}</option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-2 rounded-xl border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3">
+              <p class="text-xs font-medium text-slate-500">Resumen del importe (IGV 18%)</p>
+              <div class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                <div>
+                  <p class="text-xs text-slate-500">Subtotal</p>
+                  <p class="figure">{{ moneyOf(preview().subtotal, form.moneda) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-slate-500">IGV</p>
+                  <p class="figure">{{ moneyOf(preview().igv, form.moneda) }}</p>
+                </div>
+                <div>
+                  <p class="text-xs text-slate-500">Total</p>
+                  <p class="figure text-lg text-aicTealDeep">{{ moneyOf(preview().total, form.moneda) }}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="label" for="quote-title">Título del proyecto</label>
+              <input id="quote-title" class="field" maxlength="120" [(ngModel)]="form.title"
+                     placeholder="Ej. Modelado BIM de hospital, expediente técnico de obra..." />
+            </div>
+
+            <div>
+              <label class="label" for="quote-discipline">Disciplinas (opcional)</label>
+              <input id="quote-discipline" class="field" maxlength="120" [(ngModel)]="form.discipline"
+                     placeholder="Arquitectura, estructuras, MEP..." />
+            </div>
+
+            <div>
+              <label class="label" for="quote-area">Área estimada (m², opcional)</label>
+              <input id="quote-area" class="field" inputmode="decimal" [(ngModel)]="form.estimated_area"
+                     placeholder="Ej. 1250.50" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="label" for="quote-description">Detalle de la solicitud (opcional)</label>
+              <textarea id="quote-description" class="field" rows="4" maxlength="2000" [(ngModel)]="form.description"
+                        placeholder="Alcance, entregables esperados, ubicación o plazo requerido."></textarea>
+              <p class="hint">{{ form.description.trim().length }}/2000 caracteres</p>
+            </div>
+          </div>
+
+          @if (formError()) { <p class="form-error mt-4" role="alert">{{ formError() }}</p> }
+        </div>
+
+        <div class="sticky bottom-0 flex flex-wrap gap-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          <button type="button" class="btn-primary flex-1 sm:flex-none" [disabled]="isSaving() || clientOptions().length === 0" (click)="save()">
+            {{ isSaving() ? 'Guardando...' : (editingId() ? 'Guardar cambios' : 'Registrar cotización') }}
+          </button>
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancelar</button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <div class="rise flex flex-wrap items-center gap-3" style="--i: 2">
+    <div class="relative w-full max-w-xs">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+      <input class="field !pl-10" placeholder="Buscar por cliente, título o contrato" aria-label="Buscar cotizaciones"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+
+    <div class="seg" role="tablist">
+      @for (f of filters; track f.key) {
+        <button type="button" role="tab" class="seg-item" [class.is-active]="filter() === f.key"
+                [attr.aria-selected]="filter() === f.key" (click)="filter.set(f.key)">
+          {{ f.label }}<span class="seg-count">{{ counts()[f.key] }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="w-44">
+      <select class="field" aria-label="Filtrar por línea de servicio"
+              [ngModel]="lineFilter()" (ngModelChange)="lineFilter.set($event)">
+        <option value="todas">Todas las líneas</option>
+        <option value="BIM">Consultoría BIM</option>
+        <option value="OBRA">Obra civil</option>
+        <option value="ALQUILER">Alquiler</option>
+        <option value="MIXTO">Mixto</option>
+      </select>
+    </div>
+
+    @if (search() || lineFilter() !== 'todas' || filter() !== 'todas') {
+      <button type="button" class="btn-ghost btn-sm" (click)="clearFilters()">Limpiar</button>
+    }
+
+    <span class="ml-auto text-xs text-slate-500">
+      {{ visible().length }} {{ visible().length === 1 ? 'resultado' : 'resultados' }}
+    </span>
+  </div>
+
+  @if (isLoading()) {
+    <div class="space-y-2">
+      @for (i of [1, 2, 3]; track i) { <div class="skeleton h-[72px]"></div> }
+    </div>
+  } @else if (visible().length === 0) {
+    <section class="panel px-6 py-12 text-center">
+      <p class="text-sm text-slate-500">
+        {{ counts().todas === 0 ? 'Todavía no hay cotizaciones registradas.' : 'Ninguna cotización coincide con los filtros.' }}
+      </p>
+      @if (counts().todas > 0) {
+        <button type="button" class="btn-ghost btn-sm mt-4" (click)="clearFilters()">Ver todas</button>
+      }
+    </section>
+  } @else {
+    <section class="panel rise overflow-hidden" style="--i: 3">
+      <ul class="divide-y divide-line">
+        @for (q of visible(); track q.id) {
+          <li>
+            <div class="group flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-slate-50/80" [class.bg-slate-50]="expandedId() === q.id">
+              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-xs font-semibold"
+                    [class]="q.client?.client_type === 'natural' ? 'bg-aicTealSoft text-aicTealDeep' : 'bg-aicNavy text-white'">
+                {{ initials(nameOf(q.client)) }}
+              </span>
+
+              <div class="min-w-0 flex-1 basis-56">
+                <p class="truncate text-sm font-medium text-aicNavy">{{ q.title }}</p>
+                <p class="mt-0.5 truncate text-xs text-slate-500">
+                  {{ nameOf(q.client) }}, {{ ago(q.created_at) }}
+                  @if (q.contract?.contract_number) {
+                    <span class="mx-1.5 text-slate-300">/</span>
+                    <span class="code">{{ q.contract.contract_number }}</span>
+                  }
+                </p>
+              </div>
+
+              @if (q.estimated_area) {
+                <span class="hidden text-xs tabular-nums text-slate-500 md:block">
+                  {{ q.estimated_area.toLocaleString('es-PE', { maximumFractionDigits: 2 }) }} m²
+                </span>
+              }
+              <span class="figure hidden text-sm lg:block" [title]="'Total cotizado ' + (q.moneda ?? 'PEN')">
+                {{ moneyOf(q.total, q.moneda) }}
+              </span>
+
+              <app-chip [tone]="lineOf(q.tipo ?? q.service_line).tone" [label]="lineOf(q.tipo ?? q.service_line).label" />
+              <app-chip [tone]="statusOf(q.status).tone" [label]="statusOf(q.status).label" />
+              @if (q.estado_comercial) {
+                <app-chip [tone]="commercialOf(q.estado_comercial).tone" [label]="commercialOf(q.estado_comercial).label" />
+              }
+
+              <button type="button" class="btn-ghost btn-sm group-hover:border-aicTeal group-hover:text-aicTealDeep"
+                      [attr.aria-expanded]="expandedId() === q.id" (click)="toggle(q)">
+                {{ expandedId() === q.id ? 'Cerrar' : (q.status === 'en_revision' && canApproveQuote() ? 'Responder' : 'Ver detalle') }}
+                <mat-icon class="!h-4 !w-4 !text-base transition-transform duration-200"
+                          [class.rotate-180]="expandedId() === q.id">expand_more</mat-icon>
+              </button>
+            </div>
+
+            @if (expandedId() === q.id) {
+              <div class="detail-in space-y-5 border-t border-line bg-slate-50 px-5 py-5">
+                <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <dt class="text-xs text-slate-500">Disciplinas</dt>
+                    <dd class="mt-0.5 font-medium text-ink">{{ q.discipline || 'No indicadas' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Área estimada</dt>
+                    <dd class="mt-0.5 font-medium text-ink">
+                      {{ q.estimated_area ? q.estimated_area.toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' m²' : 'No indicada' }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Teléfono</dt>
+                    <dd class="mt-0.5 font-medium text-ink">{{ q.client?.phone || 'Sin teléfono' }}</dd>
+                  </div>
+                  <div class="min-w-0">
+                    <dt class="text-xs text-slate-500">Correo</dt>
+                    <dd class="mt-0.5 truncate font-medium text-ink">{{ q.client?.email || 'Sin correo' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Documento</dt>
+                    <dd class="mt-0.5 font-medium text-ink">
+                      {{ q.client?.document_number ? (q.client.document_type + ' ' + q.client.document_number) : 'Sin documento' }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Solicitada</dt>
+                    <dd class="mt-0.5 font-medium text-ink">{{ dateOf(q.created_at) }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Línea</dt>
+                    <dd class="mt-0.5 font-medium text-ink">{{ lineOf(q.tipo ?? q.service_line).label }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Estado</dt>
+                    <dd class="mt-0.5 font-medium text-ink">{{ statusOf(q.status).label }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Subtotal</dt>
+                    <dd class="mt-0.5 font-medium tabular-nums text-ink">{{ moneyOf(q.subtotal, q.moneda) }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">IGV (18%)</dt>
+                    <dd class="mt-0.5 font-medium tabular-nums text-ink">{{ moneyOf(q.igv, q.moneda) }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Total</dt>
+                    <dd class="mt-0.5 font-semibold tabular-nums text-aicTealDeep">{{ moneyOf(q.total, q.moneda) }}</dd>
+                  </div>
+                </dl>
+
+                @if (q.servicio_nombre) {
+                  <div class="rounded-lg border border-aicTeal/30 bg-aicTealSoft/50 px-4 py-3">
+                    <p class="text-xs text-slate-500">Servicio cotizado (snapshot)</p>
+                    <p class="mt-0.5 text-sm font-medium text-aicNavy">{{ q.servicio_codigo }} · {{ q.servicio_nombre }}</p>
+                    <p class="text-xs text-slate-600">
+                      Precio referencial congelado:
+                      <span class="font-medium">
+                        {{ q.servicio_precio_referencial != null ? moneyOf(q.servicio_precio_referencial, q.moneda) : 'No definido' }}
+                      </span>
+                      @if (q.servicio_unidad) { por {{ q.servicio_unidad }} }
+                    </p>
+                  </div>
+                }
+
+                <div class="grid gap-2 sm:grid-cols-3" aria-label="Flujo de la cotización">
+                  <div class="flex items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5">
+                    <span class="grid h-7 w-7 place-items-center rounded-full bg-aicNavy text-white">
+                      <mat-icon class="!h-4 !w-4 !text-base">description</mat-icon>
+                    </span>
+                    <div>
+                      <p class="text-[11px] text-slate-500">Paso 1</p>
+                      <p class="text-xs font-medium text-aicNavy">Solicitud recibida</p>
+                    </div>
+                  </div>
+                   <div class="flex items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5"
+                        [style.border-color]="isPending(q) ? '#FDE68A' : null"
+                        [style.background]="isPending(q) ? '#FFFBEB' : null">
+                     <span class="grid h-7 w-7 place-items-center rounded-full"
+                           [class]="isPending(q) ? 'bg-amber-100 text-amber-700' : 'bg-aicTeal text-white'">
+                       <mat-icon class="!h-4 !w-4 !text-base">{{ isPending(q) ? 'hourglass_top' : 'fact_check' }}</mat-icon>
+                     </span>
+                     <div>
+                       <p class="text-[11px] text-slate-500">Paso 2</p>
+                       <p class="text-xs font-medium text-aicNavy">
+                         {{ q.status === 'pendiente_contrato' ? 'Aceptada por el cliente' : (isPending(q) ? 'En revisión' : 'Revisada') }}
+                       </p>
+                     </div>
+                   </div>
+                  <div class="flex items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5"
+                       [style.border-color]="q.status === 'aprobada' ? '#A7F3D0' : (q.status === 'rechazada' ? '#FECACA' : null)"
+                       [style.background]="q.status === 'aprobada' ? '#ECFDF5' : (q.status === 'rechazada' ? '#FEF2F2' : null)">
+                    <span class="grid h-7 w-7 place-items-center rounded-full"
+                          [class]="q.status === 'aprobada' ? 'bg-emerald-600 text-white' : (q.status === 'rechazada' ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-400')">
+                      <mat-icon class="!h-4 !w-4 !text-base">{{ q.status === 'aprobada' ? 'task_alt' : (q.status === 'rechazada' ? 'block' : 'flag') }}</mat-icon>
+                    </span>
+                    <div>
+                      <p class="text-[11px] text-slate-500">Paso 3</p>
+                      <p class="text-xs font-medium text-aicNavy">
+                        {{ q.status === 'aprobada' ? 'Contrato y proyecto' : (q.status === 'rechazada' ? 'Solicitud cerrada' : 'Decisión pendiente') }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                @if (q.description) {
+                  <div>
+                    <p class="mb-1 text-xs text-slate-500">Detalle de la solicitud</p>
+                    <p class="whitespace-pre-line rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-600">{{ q.description }}</p>
+                  </div>
+                }
+
+                @if (q.status === 'pendiente_contrato') {
+                  <div class="rounded-xl border border-aicTeal/40 bg-aicTealSoft/30 px-4 py-4">
+                    <p class="flex items-center gap-2 text-sm font-medium text-aicNavy">
+                      <mat-icon class="!h-5 !w-5 !text-xl">check_circle</mat-icon>
+                      Aceptada por el cliente. Falta la aprobación final de Gerencia para generar contrato y proyecto.
+                    </p>
+                  </div>
+                }
+                @if (q.status === 'aprobada') {
+                  <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4">
+                    <p class="flex items-center gap-2 text-sm font-medium text-emerald-900">
+                      <mat-icon class="!h-5 !w-5 !text-xl">task_alt</mat-icon>
+                      Aprobada: el contrato y el proyecto ya fueron creados.
+                    </p>
+                    @if (q.contract) {
+                      <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <dt class="text-xs text-emerald-800/70">Contrato</dt>
+                          <dd class="mt-0.5 font-mono text-[13px] font-medium text-emerald-950">
+                            <a [routerLink]="['/contratos']" [queryParams]="{ contrato: q.contract_id }" class="hover:underline">
+                              {{ q.contract.contract_number }} ↗
+                            </a>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt class="text-xs text-emerald-800/70">Estado del contrato</dt>
+                          <dd class="mt-0.5 font-medium capitalize text-emerald-950">{{ q.contract.status }}</dd>
+                        </div>
+                        <div>
+                          <dt class="text-xs text-emerald-800/70">Monto</dt>
+                          <dd class="mt-0.5 font-medium tabular-nums text-emerald-950">{{ moneyOf(q.contract.total_amount) }}</dd>
+                        </div>
+                        <div>
+                          <dt class="text-xs text-emerald-800/70">Fecha de firma</dt>
+                          <dd class="mt-0.5 font-medium text-emerald-950">{{ dateOf(q.contract.signed_date) }}</dd>
+                        </div>
+                      </dl>
+                    } @else {
+                      <p class="mt-2 text-sm text-emerald-900">Contrato asociado: <span class="font-mono">{{ q.contract_id }}</span></p>
+                    }
+                  </div>
+                } @else if (q.status === 'rechazada') {
+                  <div class="rounded-xl border border-red-200 bg-red-50/70 px-4 py-4">
+                    <p class="flex items-center gap-2 text-sm font-medium text-red-900">
+                      <mat-icon class="!h-5 !w-5 !text-xl">block</mat-icon>
+                      Cotización rechazada
+                    </p>
+                    <p class="mt-2 text-sm text-red-800">{{ q.rejection_reason || 'No se registró un motivo.' }}</p>
+                  </div>
+                } @else if (!canAct()) {
+                  <p class="rounded-lg border border-line bg-white px-4 py-3 text-sm text-slate-600">
+                    Tu rol puede consultar esta cotización, pero no editarla ni aprobarla.
+                  </p>
+                } @else if (deleteTarget() === q.id) {
+                  <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-4">
+                    <p class="text-sm font-medium text-red-900">¿Eliminar esta cotización?</p>
+                    <p class="mt-1 text-sm text-red-800">Esta acción no se puede deshacer. Solo es posible mientras siga en revisión.</p>
+                    @if (formError()) { <p class="form-error mt-3" role="alert">{{ formError() }}</p> }
+                    <div class="mt-3 flex flex-wrap gap-3">
+                      <button type="button" class="btn-danger" [disabled]="isBusy()" (click)="confirmDelete(q)">
+                        {{ isBusy() ? 'Eliminando...' : 'Sí, eliminar' }}
+                      </button>
+                      <button type="button" class="btn-ghost" (click)="cancelDelete()">Cancelar</button>
+                    </div>
+                  </div>
+                } @else if (actionMode() === 'aprobar') {
+                  <div class="rounded-xl border border-aicTeal/40 bg-white px-4 py-4">
+                    <p class="text-sm font-medium text-aicNavy">Aprobar y generar contrato + proyecto</p>
+                    <div class="mt-3 grid gap-4 md:grid-cols-3">
+                      <div>
+                        <label class="label" for="contract">N° de contrato</label>
+                        <input id="contract" class="field font-mono" maxlength="30" [(ngModel)]="contractNumber" placeholder="CTR-BIM-2026-001" />
+                      </div>
+                      <div>
+                        <label class="label" for="coord">Coordinador (opcional)</label>
+                        <input id="coord" class="field" maxlength="120" [(ngModel)]="coordinatorName" />
+                      </div>
+                      <div>
+                        <label class="label" for="coordphone">Teléfono del coordinador (opcional)</label>
+                        <input id="coordphone" class="field" [(ngModel)]="coordinatorPhone" placeholder="+51 9XX XXX XXX" />
+                      </div>
+                    </div>
+                    <p class="hint">
+                      El contrato se creará por {{ moneyOf(q.total, q.moneda) }} y el proyecto con 5% de avance.
+                      Puedes ajustar el número sugerido.
+                    </p>
+                    @if (formError()) { <p class="form-error mt-3" role="alert">{{ formError() }}</p> }
+                    <div class="mt-4 flex flex-wrap gap-3">
+                      <button type="button" class="btn-primary" [disabled]="isBusy()" (click)="approve(q)">
+                        {{ isBusy() ? 'Procesando...' : 'Confirmar aprobación' }}
+                      </button>
+                      <button type="button" class="btn-ghost" (click)="cancelAction()">Cancelar</button>
+                    </div>
+                  </div>
+                } @else if (actionMode() === 'rechazar') {
+                  <div class="rounded-xl border border-red-200 bg-white px-4 py-4">
+                    <p class="text-sm font-medium text-red-900">Rechazar cotización</p>
+                    <label class="label mt-3" for="reason">Motivo del rechazo</label>
+                    <textarea id="reason" class="field" rows="3" maxlength="500" [(ngModel)]="rejectReason"
+                              placeholder="Explica al cliente por qué no se puede continuar."></textarea>
+                    <p class="hint">{{ rejectReason.trim().length }}/500 caracteres</p>
+                    @if (formError()) { <p class="form-error mt-3" role="alert">{{ formError() }}</p> }
+                    <div class="mt-4 flex flex-wrap gap-3">
+                      <button type="button" class="btn-danger" [disabled]="isBusy()" (click)="reject(q)">
+                        {{ isBusy() ? 'Procesando...' : 'Confirmar rechazo' }}
+                      </button>
+                      <button type="button" class="btn-ghost" (click)="cancelAction()">Cancelar</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (canApproveQuote() && isPending(q)) {
+                      <button type="button" class="btn-primary" (click)="setAction('aprobar')">
+                        <mat-icon class="!h-5 !w-5 !text-xl">check_circle</mat-icon>
+                        Aprobar y crear proyecto
+                      </button>
+                    }
+                    @if (canEditQuote() && q.status === 'en_revision') {
+                      <button type="button" class="btn-ghost" (click)="openEdit(q)">
+                        <mat-icon class="!h-5 !w-5 !text-xl">edit</mat-icon>
+                        Editar
+                      </button>
+                    }
+                    @if (canApproveQuote() && q.status === 'en_revision') {
+                      <button type="button" class="btn-danger" (click)="setAction('rechazar')">Rechazar</button>
+                    }
+                    <span class="flex-1"></span>
+                    @if (canDelete() && q.status === 'en_revision') {
+                      <button type="button" class="btn-sm text-sm font-medium text-slate-500 transition hover:text-red-700"
+                              (click)="askDelete(q)">Eliminar</button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

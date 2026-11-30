@@ -1,0 +1,1364 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Finanzas y reportes</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Flujo GER: {{ stats().aprobadosGER }} aprobado(s) · {{ stats().emitidos }} emitido(s) ·
+        {{ stats().cobrados }} cobrado(s) · {{ stats().pagados }} pagado(s)
+      </p>
+      <p class="hint">
+        {{ stats().porEmitir }} por emitir · {{ money(stats().porCobrar) }} por cobrar ·
+        {{ money(stats().porPagar) }} por pagar
+      </p>
+      <p class="hint">{{ mercado.config().nota }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="label !mb-0" for="zona-mercado">Zona de precios</label>
+      <select id="zona-mercado" class="field !w-44" [ngModel]="mercado.zona()" (ngModelChange)="setZona($event)">
+        @for (zona of zonas; track zona.value) {
+          <option [value]="zona.value">{{ zona.label }}</option>
+        }
+      </select>
+      @if (online() && stats().porEmitir > 0) {
+        <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="emitirTodos()">
+          <mat-icon class="!h-4 !w-4 !text-base">cloud_upload</mat-icon>
+          Emitir pendientes
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (!online()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      Sin conexión. Puedes consultar comprobantes y caja chica guardados; la emisión electrónica, cobros, pagos y aprobaciones requieren internet.
+    </p>
+  }
+
+  @if (warning()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">{{ warning() }}</p>
+  }
+
+  @if (contextLabel()) {
+    <p class="rise rounded-lg border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3 text-sm text-aicNavy" role="status">
+      {{ contextLabel() }}
+      <a routerLink="/finanzas" class="link ml-2">Ver todo</a>
+    </p>
+  }
+
+  <section class="rise kpi-grid">
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">fact_check</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Aprobado GER · por facturar</p>
+        <p class="kpi-value">{{ stats().aprobadosGER }}</p>
+        <p class="hint">{{ money(stats().montoAprobado) }} · valorizaciones, alquileres y hitos</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-amber-50 text-amber-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">receipt_long</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Emitido</p>
+        <p class="kpi-value">{{ stats().emitidos }}</p>
+        <p class="hint">{{ money(stats().montoEmitido) }} · comprobantes EMITIDA</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-teal-50 text-teal-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">payments</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Cobrado</p>
+        <p class="kpi-value">{{ money(stats().cobrado) }}</p>
+        <p class="hint">{{ stats().cobrados }} comprobante(s) · {{ money(stats().porCobrar) }} pendiente</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">paid</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Pagado</p>
+        <p class="kpi-value">{{ money(stats().pagado) }}</p>
+        <p class="hint">{{ stats().pagados }} cuenta(s) · {{ money(stats().porPagar) }} pendiente</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-orange-50 text-orange-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">pending_actions</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Por emitir</p>
+        <p class="kpi-value">{{ stats().porEmitir }}</p>
+        <p class="hint">Aprobado GER sin comprobante</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-red-50 text-red-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">money_off</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">CxC vencida</p>
+        <p class="kpi-value">{{ money(stats().cxcVencida) }}</p>
+        <p class="hint">CxC total {{ money(stats().porCobrar) }}</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-orange-50 text-orange-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">request_quote</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">CxP vencida</p>
+        <p class="kpi-value">{{ money(stats().cxpVencida) }}</p>
+        <p class="hint">CxP total {{ money(stats().porPagar) }}</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-teal-50 text-teal-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">savings</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Saldo caja chica</p>
+        <p class="kpi-value">{{ money(stats().cajaSaldo) }}</p>
+        <p class="hint">Disponible para gastos</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">trending_up</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Margen real acumulado</p>
+        <p class="kpi-value">{{ money(stats().margen) }}</p>
+        <p class="hint">Rentabilidad por obra</p>
+      </div>
+    </div>
+    <div class="panel kpi-card">
+      <span class="kpi-icon bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">price_check</mat-icon>
+      </span>
+      <div class="kpi-copy">
+        <p class="kpi-label">Obra referencial · {{ mercado.config().shortLabel }}</p>
+        <p class="kpi-value">{{ money(referenciaObra()?.precio_referencial || 0) }}/m²</p>
+        <p class="hint">Precio de mercado</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="rise flex gap-1 overflow-x-auto border-b border-line" aria-label="Secciones de finanzas">
+    @for (tab of tabs; track tab.key) {
+      <button type="button"
+              class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+              [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+              [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+              (click)="setTab(tab.key)">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+        {{ tab.label }}
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('resumen') {
+      <section class="grid gap-4 xl:grid-cols-2">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Cobranza pendiente</h2>
+              <p class="text-xs text-slate-500">Facturas emitidas con saldo por cobrar.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Cliente</th><th>Comprobante</th><th>Vence</th><th class="text-right">Saldo</th></tr></thead>
+              <tbody>
+                @for (row of filteredCxc().slice(0, 6); track row.id) {
+                  <tr>
+                    <td>{{ row.cliente }}</td>
+                    <td>{{ row.serie }}-{{ row.numero || '—' }}</td>
+                    <td>{{ date(row.fecha_vencimiento) }}</td>
+                    <td class="text-right font-medium">{{ money(row.saldo, row.moneda) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="py-8 text-center text-slate-400">Sin cuentas por cobrar.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Pagos a proveedores</h2>
+              <p class="text-xs text-slate-500">Facturas recibidas y programación de pago.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Proveedor</th><th>Factura</th><th>Vence</th><th class="text-right">Saldo</th></tr></thead>
+              <tbody>
+                @for (row of filteredCxp().slice(0, 6); track row.id) {
+                  <tr>
+                    <td>{{ row.proveedor }}</td>
+                    <td>{{ row.numero_factura || row.origen_id }}</td>
+                    <td>{{ date(row.fecha_vencimiento) }}</td>
+                    <td class="text-right font-medium">{{ money(row.saldo, row.moneda) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="py-8 text-center text-slate-400">Sin cuentas por pagar.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Rentabilidad por obra</h2>
+            <p class="text-xs text-slate-500">Facturado contra costos imputados. Si aún no hay costos reales, se calcula con precios de mercado de {{ mercado.config().shortLabel }}.</p>
+          </div>
+          <span class="chip chip-teal">Base referencial 2026</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Obra</th>
+                <th class="text-right">Área m²</th>
+                <th class="text-right">Facturado</th>
+                <th class="text-right">Costo</th>
+                <th class="text-right">Margen</th>
+                <th class="text-right">Margen %</th>
+                <th>Dato</th>
+                <th class="w-8"><span class="sr-only">Detalle</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rentabilidadMostrada().slice(0, 6); track row.obra_id) {
+                <tr class="row-link cursor-pointer" tabindex="0" (click)="openRentabilidad(row)" (keydown.enter)="openRentabilidad(row)">
+                  <td>
+                    <p class="font-medium text-aicNavy">{{ row.title }}</p>
+                    <p class="text-xs text-slate-400">{{ row.project_code || 'Sin código' }} · {{ number(row.progress) }}% avance</p>
+                  </td>
+                  <td class="text-right">{{ row.esEstimado ? number(row.areaReferencial) : '—' }}</td>
+                  <td class="text-right">{{ money(row.facturado) }}</td>
+                  <td class="text-right">{{ money(row.total_costos) }}</td>
+                  <td class="text-right font-medium" [class.text-red-600]="row.margen_real < 0">{{ money(row.margen_real) }}</td>
+                  <td class="text-right">{{ row.margen_real_pct === null ? '—' : number(row.margen_real_pct, 1) + '%' }}</td>
+                  <td>
+                    <span class="chip" [class.chip-teal]="row.esEstimado">
+                      {{ row.esEstimado ? 'Estimado' : 'Real' }}
+                    </span>
+                  </td>
+                  <td class="text-right text-slate-400"><mat-icon class="!h-4 !w-4 !text-base">chevron_right</mat-icon></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="py-8 text-center text-slate-400">Registra obras para ver la rentabilidad estimada.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Precios de mercado · {{ mercado.config().label }}</h2>
+            <p class="text-xs text-slate-500">Referencias 2026 para cotizar, presupuestar y facturar. {{ mercado.config().nota }}</p>
+          </div>
+          <span class="chip chip-teal">IGV 18% · UIT S/ 5,500</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr><th>Concepto</th><th class="text-right">Unidad</th><th class="text-right">Precio referencial</th><th class="text-right">Rango alto</th></tr>
+            </thead>
+            <tbody>
+              @for (row of costosReferencia(); track row.concepto) {
+                <tr>
+                  <td class="font-medium text-aicNavy">{{ row.concepto }}</td>
+                  <td class="text-right">{{ row.unidad }}</td>
+                  <td class="text-right figure">{{ referenciaValor(row.unidad, row.precio) }}</td>
+                  <td class="text-right">{{ referenciaValor(row.unidad, row.rango) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('comprobantes') {
+      @if (canManage()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Nuevo comprobante</h2>
+              <p class="text-xs text-slate-500">Factura una valorización, un alquiler, un hito de contrato o una venta directa. Sin conexión queda pendiente de emisión.</p>
+            </div>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label">Origen</label>
+              <select class="field" [(ngModel)]="compOrigin" (ngModelChange)="onOrigenChange()">
+                <option value="VALORIZACION">Valorización de obra</option>
+                <option value="ALQUILER">Valorización de alquiler</option>
+                <option value="HITO">Hito de contrato</option>
+                <option value="DIRECTA">Venta directa</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Tipo</label>
+              <select class="field" [(ngModel)]="comprobanteForm.tipo" (ngModelChange)="onTipoChange()">
+                <option value="FACTURA">Factura</option>
+                <option value="BOLETA">Boleta</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Serie</label>
+              <input class="field" [(ngModel)]="comprobanteForm.serie" placeholder="F001" />
+            </div>
+            <div>
+              <label class="label">Moneda</label>
+              <select class="field" [(ngModel)]="comprobanteForm.moneda">
+                <option value="PEN">Soles (PEN)</option>
+                <option value="USD">Dólares (USD)</option>
+              </select>
+            </div>
+
+            @if (compOrigin === 'VALORIZACION') {
+              <div class="sm:col-span-2 xl:col-span-4">
+                <label class="label">Valorización aprobada pendiente de facturar</label>
+                <select class="field" [(ngModel)]="origenValorizacionId">
+                  <option [ngValue]="null">Selecciona una valorización</option>
+                  @for (row of valorizaciones(); track row.id) {
+                    <option [ngValue]="row.id">
+                      {{ row.obra?.title || 'Obra' }} · N° {{ row.numero }} · {{ date(row.periodo_inicio) }} al {{ date(row.periodo_fin) }} · {{ money(row.total, row.moneda) }}
+                    </option>
+                  }
+                </select>
+              </div>
+            } @else if (compOrigin === 'ALQUILER') {
+              <div class="sm:col-span-2 xl:col-span-4">
+                <label class="label">Valorización de alquiler aprobada</label>
+                <select class="field" [(ngModel)]="origenAlquilerId">
+                  <option [ngValue]="null">Selecciona una valorización de alquiler</option>
+                  @for (row of alquileres(); track row.id) {
+                    <option [ngValue]="row.id">
+                      {{ row.numero }} · {{ date(row.periodo_inicio) }} al {{ date(row.periodo_fin) }} · {{ money(row.total, row.moneda) }}
+                    </option>
+                  }
+                </select>
+              </div>
+            } @else if (compOrigin === 'HITO') {
+              <div class="sm:col-span-2 xl:col-span-4">
+                <label class="label">Hito de pago pendiente</label>
+                <select class="field" [(ngModel)]="origenHitoId">
+                  <option [ngValue]="null">Selecciona un hito de contrato</option>
+                  @for (row of hitos(); track row.id) {
+                    <option [ngValue]="row.id">
+                      {{ row.contract_number }} · {{ row.descripcion }} · {{ row.cliente_nombre }} · {{ money(row.monto) }}
+                    </option>
+                  }
+                </select>
+                @if (selectedHito(); as hito) {
+                  <p class="mt-1 text-xs text-slate-500">
+                    Cliente: {{ hito.cliente_nombre }} · Vence: {{ hito.fecha_vencimiento ? date(hito.fecha_vencimiento) : 'sin fecha' }}
+                  </p>
+                }
+              </div>
+            } @else {
+              <div class="sm:col-span-2">
+                <label class="label">Cliente</label>
+                <select class="field" [(ngModel)]="comprobanteForm.cliente_id">
+                  <option value="">Selecciona un cliente</option>
+                  @for (cliente of clientes(); track cliente.id) {
+                    <option [value]="cliente.id">{{ cliente.company_name || cliente.full_name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label">Obra (opcional)</label>
+                <select class="field" [(ngModel)]="comprobanteForm.obra_id" (ngModelChange)="onObraChange()">
+                  <option [ngValue]="null">Sin obra / servicio general</option>
+                  @for (obra of obras(); track obra.id) {
+                    <option [ngValue]="obra.id">{{ obra.project_code ? obra.project_code + ' · ' : '' }}{{ obra.title }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label">Fecha de emisión</label>
+                <input type="date" class="field" [(ngModel)]="comprobanteForm.fecha_emision" />
+              </div>
+              <div>
+                <label class="label">Fecha de vencimiento</label>
+                <input type="date" class="field" [(ngModel)]="comprobanteForm.fecha_vencimiento" />
+              </div>
+              <div>
+                <label class="label">Tipo de servicio / detracción</label>
+                <select class="field" [(ngModel)]="comprobanteForm.detraccion_codigo" (ngModelChange)="recalcDirecto()">
+                  <option value="NINGUNO">Sin detracción</option>
+                  @for (tipo of detracciones(); track tipo.id) {
+                    <option [value]="tipo.codigo">{{ tipo.descripcion }} ({{ tipo.porcentaje * 100 }}%)</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label">Observación</label>
+                <input class="field" [(ngModel)]="comprobanteForm.observacion" placeholder="Referencia interna" />
+              </div>
+
+              <div class="sm:col-span-2 xl:col-span-4 rounded-xl border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3">
+                <label class="label" for="precio-mercado">Precio de mercado Perú 2026</label>
+                <div class="flex flex-wrap items-end gap-2">
+                  <select id="precio-mercado" class="field min-w-[280px] flex-1" [(ngModel)]="precioMercadoSeleccionado" (ngModelChange)="aplicarPrecioMercado()">
+                    <option value="">Elegir precio referencial...</option>
+                    @for (precio of preciosMercado(); track precio.id) {
+                      <option [value]="precio.id">{{ precio.codigo }} · {{ precio.nombre }} · {{ money(precio.precio_referencial, comprobanteForm.moneda) }}/{{ unidadLabel(precio.unidad) }}</option>
+                    }
+                  </select>
+                  <span class="hint">{{ mercado.config().shortLabel }} · IGV 18% · UIT S/ 5,500 · SENCICO 0.2%</span>
+                </div>
+              </div>
+
+              <div class="sm:col-span-2 xl:col-span-4">
+                <div class="mb-2 flex items-center justify-between">
+                  <label class="label !mb-0">Ítems de la venta directa</label>
+                  <button type="button" class="btn-ghost btn-sm" (click)="addItem()">Agregar ítem</button>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-line">
+                  <table class="table">
+                    <thead><tr><th>Descripción</th><th>Unidad</th><th class="w-28">Cantidad</th><th class="w-32">Precio</th><th class="w-32 text-right">Subtotal</th><th></th></tr></thead>
+                    <tbody>
+                      @for (item of comprobanteForm.items; track $index; let i = $index) {
+                        <tr>
+                          <td><input class="field" [(ngModel)]="item.descripcion" (ngModelChange)="recalcDirecto()" placeholder="Descripción" /></td>
+                          <td><input class="field" [(ngModel)]="item.unidad" placeholder="UND" /></td>
+                          <td><input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.cantidad" (ngModelChange)="recalcDirecto()" /></td>
+                          <td><input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.precio_unitario" (ngModelChange)="recalcDirecto()" /></td>
+                          <td class="text-right">{{ money((item.cantidad || 0) * (item.precio_unitario || 0), comprobanteForm.moneda) }}</td>
+                          <td class="text-right">
+                            <button type="button" class="icon-btn" (click)="removeItem(i)" aria-label="Quitar ítem">
+                              <mat-icon class="!h-4 !w-4 !text-base">close</mat-icon>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+
+            <div class="sm:col-span-2 xl:col-span-4 grid gap-3 rounded-xl border border-line bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div><p class="text-xs text-slate-500">Subtotal</p><p class="font-semibold">{{ money(origenSubtotal(), comprobanteForm.moneda) }}</p></div>
+              <div><p class="text-xs text-slate-500">IGV</p><p class="font-semibold">{{ money(origenIgv(), comprobanteForm.moneda) }}</p></div>
+              <div><p class="text-xs text-slate-500">Total</p><p class="font-semibold">{{ money(origenTotal(), comprobanteForm.moneda) }}</p></div>
+              <div><p class="text-xs text-slate-500">Detracción</p><p class="font-semibold">{{ money(directoDetraccion(), comprobanteForm.moneda) }}</p></div>
+              <div><p class="text-xs text-slate-500">Neto a pagar</p><p class="font-semibold text-aicNavy">{{ money(directoNeto(), comprobanteForm.moneda) }}</p></div>
+            </div>
+
+            <div class="sm:col-span-2 xl:col-span-4 flex justify-end gap-2">
+              <button type="button" class="btn-ghost btn-sm" (click)="resetComprobante()">Limpiar</button>
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="crearComprobante()">
+                <mat-icon class="!h-4 !w-4 !text-base">save</mat-icon>
+                Crear comprobante
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (canApprove()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Configuración de facturación electrónica</h2>
+              <p class="text-xs text-slate-500">Proveedor PSE/OSE, ambiente y series. Las credenciales se guardan como referencia a variables del servidor.</p>
+            </div>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label">Proveedor</label>
+              <input class="field" [(ngModel)]="configForm.proveedor" placeholder="SIMULADO / SUNAT / PSE" />
+            </div>
+            <div>
+              <label class="label">Ambiente</label>
+              <select class="field" [(ngModel)]="configForm.ambiente">
+                <option value="beta">Beta</option>
+                <option value="produccion">Producción</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Endpoint</label>
+              <input class="field" [(ngModel)]="configForm.endpoint" placeholder="https://..." />
+            </div>
+            <div>
+              <label class="label">Credenciales (referencia)</label>
+              <input class="field" [(ngModel)]="configForm.credenciales_ref" placeholder="PSE_API_KEY" />
+            </div>
+            <div>
+              <label class="label">Serie factura</label>
+              <input class="field" [(ngModel)]="configForm.serie_factura" />
+            </div>
+            <div>
+              <label class="label">Serie boleta</label>
+              <input class="field" [(ngModel)]="configForm.serie_boleta" />
+            </div>
+            <div>
+              <label class="label">Serie nota crédito</label>
+              <input class="field" [(ngModel)]="configForm.serie_nota_credito" />
+            </div>
+            <div class="flex items-end gap-3">
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" [(ngModel)]="configForm.activo" />
+                Facturación activa
+              </label>
+            </div>
+            <div class="sm:col-span-2 xl:col-span-4 flex justify-end">
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="guardarConfiguracion()">Guardar configuración</button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Bandeja de comprobantes</h2>
+            <p class="text-xs text-slate-500">Emitidos, pendientes de emisión y notas de crédito.</p>
+          </div>
+          <input class="field !w-64" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Buscar cliente, serie o estado" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Comprobante</th><th>Cliente</th><th>Obra</th><th>Emisión</th>
+                <th class="text-right">Subtotal</th><th class="text-right">IGV</th><th class="text-right">Detracción</th>
+                <th class="text-right">Total</th><th class="text-right">Neto</th><th>Estado</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of filteredComprobantes(); track row.id) {
+                <tr>
+                  <td>
+                    <p class="font-medium text-aicNavy">{{ row.tipo }} {{ row.serie }}-{{ row.numero || 'PENDIENTE' }}</p>
+                    <p class="text-xs text-slate-400">{{ row.origen }}</p>
+                  </td>
+                  <td>{{ clienteNombre(row.cliente) }}</td>
+                  <td>{{ row.obra?.title || '—' }}</td>
+                  <td>{{ date(row.fecha_emision) }}</td>
+                  <td class="text-right">{{ money(row.subtotal, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.igv, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.detraccion_monto, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.total, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.neto_pagar, row.moneda) }}</td>
+                  <td><app-chip [tone]="comprobanteTone(row.estado)" [label]="row.estado" /></td>
+                  <td class="text-right">
+                    <div class="flex flex-wrap justify-end gap-1">
+                      @if (row.estado === 'PENDIENTE_EMISION' && online()) {
+                        <button type="button" class="btn-ghost btn-sm" [disabled]="busy()" (click)="emitir(row)">Emitir</button>
+                      }
+                      @if (row.xml_path) {
+                        <button type="button" class="btn-ghost btn-sm" (click)="verArchivo('comprobantes', row.xml_path)">XML</button>
+                      }
+                      @if (row.cdr_path) {
+                        <button type="button" class="btn-ghost btn-sm" (click)="verArchivo('comprobantes', row.cdr_path)">CDR</button>
+                      }
+                      @if (row.pdf_path) {
+                        <button type="button" class="btn-ghost btn-sm" (click)="verArchivo('comprobantes', row.pdf_path)">PDF</button>
+                      }
+                      @if (canApprove() && row.estado === 'EMITIDA') {
+                        <button type="button" class="btn-ghost btn-sm" (click)="notaCredito(row)">NC</button>
+                        <button type="button" class="btn-ghost btn-sm !text-red-600" (click)="anular(row)">Anular</button>
+                      }
+                    </div>
+                   </td>
+                 </tr>
+                 @if (row.items?.length) {
+                   <tr class="bg-slate-50/70">
+                     <td colspan="10" class="!py-2">
+                       <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                         @for (item of row.items; track item.id) {
+                           <span>{{ item.descripcion }} · {{ item.cantidad }} {{ item.unidad }} × {{ money(item.precio_unitario, row.moneda) }} = {{ money(item.subtotal, row.moneda) }}</span>
+                         }
+                       </div>
+                     </td>
+                   </tr>
+                 }
+               } @empty {
+                <tr><td colspan="10" class="py-8 text-center text-slate-400">Sin comprobantes registrados.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('cobranzas') {
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Cuentas por cobrar</h2>
+            <p class="text-xs text-slate-500">Registra cobros parciales y constancias de detracción.</p>
+          </div>
+          <input class="field !w-64" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Buscar cliente o comprobante" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead><tr><th>Cliente</th><th>Comprobante</th><th>Vence</th><th class="text-right">Neto</th><th class="text-right">Cobrado</th><th class="text-right">Saldo</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              @for (row of filteredCxc(); track row.id) {
+                <tr>
+                  <td>{{ row.cliente }}</td>
+                  <td>{{ row.serie }}-{{ row.numero || '—' }}</td>
+                  <td>{{ date(row.fecha_vencimiento) }}</td>
+                  <td class="text-right">{{ money(row.neto_pagar, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.cobrado, row.moneda) }}</td>
+                  <td class="text-right font-medium">{{ money(row.saldo, row.moneda) }}</td>
+                  <td><app-chip [tone]="cobranzaTone(row.estado_cobranza)" [label]="row.estado_cobranza" /></td>
+                  <td class="text-right">
+                    @if (row.saldo > 0 && row.estado === 'EMITIDA') {
+                      <button type="button" class="btn-primary btn-sm" (click)="openCobro(row)">Cobrar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="py-8 text-center text-slate-400">Sin cuentas por cobrar.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (selectedCxc(); as cxc) {
+        <section class="rise grid gap-4 xl:grid-cols-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Registrar cobro</h2>
+                <p class="text-xs text-slate-500">{{ cxc.cliente }} · saldo {{ money(cxc.saldo, cxc.moneda) }}</p>
+              </div>
+              <button type="button" class="btn-ghost btn-sm" (click)="selectedCxc.set(null)">Cerrar</button>
+            </div>
+            <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+              <div><label class="label">Fecha</label><input type="date" class="field" [(ngModel)]="cobroForm.fecha" /></div>
+              <div><label class="label">Monto</label><input type="number" min="0.01" step="0.01" class="field" [(ngModel)]="cobroForm.monto" /></div>
+              <div>
+                <label class="label">Medio de pago</label>
+                <select class="field" [(ngModel)]="cobroForm.medio_pago">
+                  @for (medio of medios; track medio.value) { <option [value]="medio.value">{{ medio.label }}</option> }
+                </select>
+              </div>
+              <div><label class="label">Referencia</label><input class="field" [(ngModel)]="cobroForm.referencia" placeholder="Nro. operación" /></div>
+              <div class="sm:col-span-2"><label class="label">Cuenta bancaria</label><input class="field" [(ngModel)]="cobroForm.cuenta_bancaria" placeholder="Banco / cuenta" /></div>
+              <div class="sm:col-span-2 flex justify-end">
+                <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="registrarCobro()">Registrar cobro</button>
+              </div>
+            </div>
+          </div>
+
+          @if (cxc.detraccion_monto > 0) {
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Constancia de detracción</h2>
+                  <p class="text-xs text-slate-500">Monto sujeto a depósito en el Banco de la Nación.</p>
+                </div>
+              </div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+                <div><label class="label">Número</label><input class="field" [(ngModel)]="constanciaForm.numero" /></div>
+                <div><label class="label">Fecha</label><input type="date" class="field" [(ngModel)]="constanciaForm.fecha" /></div>
+                <div><label class="label">Monto</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="constanciaForm.monto" /></div>
+                <div><label class="label">Cuenta BN</label><input class="field" [(ngModel)]="constanciaForm.cuenta_bn" /></div>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="guardarConstancia()">Guardar constancia</button>
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+      }
+    }
+
+    @case ('pagos') {
+      @if (canManage()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Registrar factura de proveedor</h2>
+              <p class="text-xs text-slate-500">Registra la cuenta por pagar y programa o ejecuta su pago.</p>
+            </div>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label">Proveedor</label>
+              <select class="field" [(ngModel)]="cuentaForm.proveedor_id">
+                <option value="">Selecciona un proveedor</option>
+                @for (proveedor of proveedores(); track proveedor.id) { <option [value]="proveedor.id">{{ proveedor.razon_social }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="label">Obra (opcional)</label>
+              <select class="field" [(ngModel)]="cuentaForm.obra_id">
+                <option [ngValue]="null">Sin obra</option>
+                @for (obra of obras(); track obra.id) { <option [ngValue]="obra.id">{{ obra.title }}</option> }
+              </select>
+            </div>
+            <div>
+              <label class="label">Origen</label>
+              <select class="field" [(ngModel)]="cuentaForm.origen">
+                <option value="ORDEN_COMPRA">Orden de compra</option>
+                <option value="ORDEN_SERVICIO">Orden de servicio</option>
+                <option value="MANUAL">Manual</option>
+              </select>
+            </div>
+            <div><label class="label">N° factura</label><input class="field" [(ngModel)]="cuentaForm.numero_factura" /></div>
+            <div><label class="label">Emisión</label><input type="date" class="field" [(ngModel)]="cuentaForm.fecha_emision" /></div>
+            <div><label class="label">Vencimiento</label><input type="date" class="field" [(ngModel)]="cuentaForm.fecha_vencimiento" /></div>
+            <div><label class="label">Pago programado</label><input type="date" class="field" [(ngModel)]="cuentaForm.fecha_programada_pago" /></div>
+            <div><label class="label">Subtotal</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="cuentaForm.subtotal" (ngModelChange)="recalcCuenta()" /></div>
+            <div><label class="label">IGV</label><input type="number" class="field" [(ngModel)]="cuentaForm.igv" readonly /></div>
+            <div><label class="label">Total</label><input type="number" class="field" [(ngModel)]="cuentaForm.total" readonly /></div>
+            <div><label class="label">Detracción</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="cuentaForm.detraccion" (ngModelChange)="recalcCuenta()" /></div>
+            <div><label class="label">Neto a pagar</label><input type="number" class="field" [(ngModel)]="cuentaForm.neto_pagar" readonly /></div>
+            <div class="sm:col-span-2 xl:col-span-4 flex justify-end">
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="guardarCuenta()">Guardar factura</button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Cuentas por pagar</h2>
+            <p class="text-xs text-slate-500">Facturas de proveedores y saldos pendientes.</p>
+          </div>
+          <input class="field !w-64" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Buscar proveedor o factura" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead><tr><th>Proveedor</th><th>Factura</th><th>Obra</th><th>Vence</th><th class="text-right">Neto</th><th class="text-right">Pagado</th><th class="text-right">Saldo</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              @for (row of filteredCxp(); track row.id) {
+                <tr>
+                  <td>{{ row.proveedor }}</td>
+                  <td>{{ row.numero_factura || row.origen_id }}</td>
+                  <td>{{ row.obra || '—' }}</td>
+                  <td>{{ date(row.fecha_vencimiento) }}</td>
+                  <td class="text-right">{{ money(row.neto_pagar, row.moneda) }}</td>
+                  <td class="text-right">{{ money(row.pagado, row.moneda) }}</td>
+                  <td class="text-right font-medium">{{ money(row.saldo, row.moneda) }}</td>
+                  <td><app-chip [tone]="pagoTone(row.estado_pago)" [label]="row.estado_pago" /></td>
+                  <td class="text-right">
+                    @if (row.saldo > 0 && row.estado !== 'ANULADA') {
+                      <button type="button" class="btn-primary btn-sm" (click)="openPago(row)">Pagar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="py-8 text-center text-slate-400">Sin cuentas por pagar.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (selectedCxp(); as cxp) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Pago a {{ cxp.proveedor }}</h2>
+              <p class="text-xs text-slate-500">Saldo pendiente {{ money(cxp.saldo, cxp.moneda) }}.</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" (click)="selectedCxp.set(null)">Cerrar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div><label class="label">Monto</label><input type="number" min="0.01" step="0.01" class="field" [(ngModel)]="pagoForm.monto" /></div>
+            <div><label class="label">Fecha programada</label><input type="date" class="field" [(ngModel)]="pagoForm.fecha_programada" /></div>
+            <div><label class="label">Fecha de pago</label><input type="date" class="field" [(ngModel)]="pagoForm.fecha_pago" /></div>
+            <div>
+              <label class="label">Medio de pago</label>
+              <select class="field" [(ngModel)]="pagoForm.medio_pago">
+                @for (medio of medios; track medio.value) { <option [value]="medio.value">{{ medio.label }}</option> }
+              </select>
+            </div>
+            <div class="sm:col-span-2 xl:col-span-4"><label class="label">Referencia</label><input class="field" [(ngModel)]="pagoForm.referencia" /></div>
+            <div class="sm:col-span-2 xl:col-span-4 flex flex-wrap justify-end gap-2">
+              <button type="button" class="btn-ghost btn-sm" [disabled]="busy()" (click)="programarPago()">Programar pago</button>
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="registrarPago()">Registrar pago</button>
+            </div>
+          </div>
+        </section>
+      }
+    }
+
+    @case ('caja') {
+      <section class="rise grid gap-4 xl:grid-cols-3">
+        <div class="panel xl:col-span-2">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Cajas chicas por obra</h2>
+              <p class="text-xs text-slate-500">Fondo, responsable y saldo disponible.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Obra</th><th>Responsable</th><th class="text-right">Fondo</th><th class="text-right">Gastos</th><th class="text-right">Saldo</th><th>Estado</th><th></th></tr></thead>
+              <tbody>
+                @for (caja of cajas(); track caja.id) {
+                  <tr [class.bg-slate-50]="selectedCajaId() === caja.id">
+                    <td>
+                      <p class="font-medium text-aicNavy">{{ caja.obra }}</p>
+                      <p class="text-xs text-slate-400">{{ caja.pendientes }} movimiento(s) pendiente(s)</p>
+                    </td>
+                    <td>{{ caja.responsable || '—' }}</td>
+                    <td class="text-right">{{ money(caja.fondo_asignado, caja.moneda) }}</td>
+                    <td class="text-right">{{ money(caja.gastos_aprobados, caja.moneda) }}</td>
+                    <td class="text-right font-medium">{{ money(caja.saldo, caja.moneda) }}</td>
+                    <td><app-chip [tone]="cajaTone(caja.estado)" [label]="caja.estado" /></td>
+                    <td class="text-right"><button type="button" class="btn-ghost btn-sm" (click)="selectCaja(caja.id)">Abrir</button></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="7" class="py-8 text-center text-slate-400">Sin cajas chicas registradas.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        @if (canManage()) {
+          <div class="panel">
+            <div class="panel-head"><h2 class="panel-title">Nueva caja chica</h2></div>
+            <div class="grid gap-4 px-5 pb-5">
+              <div>
+                <label class="label">Obra</label>
+                <select class="field" [(ngModel)]="cajaForm.obra_id">
+                  <option [ngValue]="null">Selecciona una obra</option>
+                  @for (obra of obras(); track obra.id) { <option [ngValue]="obra.id">{{ obra.title }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="label">Responsable</label>
+                <select class="field" [(ngModel)]="cajaForm.responsable_id">
+                  <option value="">Sin responsable</option>
+                  @for (persona of responsables(); track persona.id) { <option [value]="persona.id">{{ persona.full_name }}</option> }
+                </select>
+              </div>
+              <div><label class="label">Fondo asignado</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="cajaForm.fondo_asignado" /></div>
+              <div><label class="label">Observación</label><input class="field" [(ngModel)]="cajaForm.observacion" /></div>
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="crearCaja()">Crear caja</button>
+            </div>
+          </div>
+        }
+      </section>
+
+      @if (selectedCaja(); as caja) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">{{ caja.obra }}</h2>
+              <p class="text-xs text-slate-500">Fondo {{ money(caja.fondo_asignado, caja.moneda) }} · saldo {{ money(caja.saldo, caja.moneda) }}</p>
+            </div>
+            <div class="flex gap-1">
+              <button type="button" class="btn-ghost btn-sm" [class.!bg-aicNavySoft]="cajaTab() === 'movimientos'" (click)="cajaTab.set('movimientos')">Movimientos</button>
+              <button type="button" class="btn-ghost btn-sm" [class.!bg-aicNavySoft]="cajaTab() === 'rendiciones'" (click)="cajaTab.set('rendiciones')">Rendiciones</button>
+            </div>
+          </div>
+
+          @if (cajaTab() === 'movimientos') {
+            @if (canManage()) {
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-5">
+                <div><label class="label">Fecha</label><input type="date" class="field" [(ngModel)]="gastoForm.fecha" /></div>
+                <div>
+                  <label class="label">Categoría</label>
+                  <select class="field" [(ngModel)]="gastoForm.categoria">
+                    @for (categoria of categorias; track categoria.value) { <option [value]="categoria.value">{{ categoria.label }}</option> }
+                  </select>
+                </div>
+                <div class="xl:col-span-2"><label class="label">Descripción</label><input class="field" [(ngModel)]="gastoForm.descripcion" placeholder="Compra o servicio" /></div>
+                <div><label class="label">Monto</label><input type="number" min="0.01" step="0.01" class="field" [(ngModel)]="gastoForm.monto" /></div>
+                <div><label class="label">Proveedor</label><input class="field" [(ngModel)]="gastoForm.proveedor" /></div>
+                <div><label class="label">N° comprobante</label><input class="field" [(ngModel)]="gastoForm.numero_comprobante" /></div>
+                <div><label class="label">Foto / comprobante</label><input type="file" class="field" accept="image/*,application/pdf" (change)="onGastoFile($event)" /></div>
+                <div class="sm:col-span-2 flex items-end justify-end">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="crearGasto()">Registrar gasto</button>
+                </div>
+              </div>
+            }
+
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th class="text-right">Monto</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                  @for (row of movimientos(); track row.id) {
+                    <tr>
+                      <td>{{ date(row.fecha) }}</td>
+                      <td>{{ row.categoria }}</td>
+                      <td>
+                        <p class="font-medium text-aicNavy">{{ row.descripcion }}</p>
+                        <p class="text-xs text-slate-400">{{ row.proveedor || 'Sin proveedor' }} {{ row.numero_comprobante ? '· ' + row.numero_comprobante : '' }}</p>
+                      </td>
+                      <td class="text-right">{{ money(row.monto, caja.moneda) }}</td>
+                      <td><app-chip [tone]="movimientoTone(row.estado)" [label]="row.estado" /></td>
+                      <td class="text-right">
+                        <div class="flex flex-wrap justify-end gap-1">
+                          @if (row.comprobante_path) {
+                            <button type="button" class="btn-ghost btn-sm" (click)="verArchivo('caja-chica', row.comprobante_path)">Ver</button>
+                          }
+                          @if (row.estado === 'BORRADOR') {
+                            <button type="button" class="btn-ghost btn-sm" (click)="enviarGasto(row)">Enviar</button>
+                          }
+                          @if (canApprove() && (row.estado === 'EN_REVISION' || row.estado === 'BORRADOR')) {
+                            <button type="button" class="btn-primary btn-sm" (click)="aprobarGasto(row)">Aprobar</button>
+                          }
+                          @if (row.estado !== 'ANULADO' && row.estado !== 'APROBADO') {
+                            <button type="button" class="btn-ghost btn-sm !text-red-600" (click)="anularGasto(row)">Anular</button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="6" class="py-8 text-center text-slate-400">Sin movimientos de caja chica.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            @if (canManage()) {
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+                <div><label class="label">Desde</label><input type="date" class="field" [(ngModel)]="rendicionForm.periodo_inicio" /></div>
+                <div><label class="label">Hasta</label><input type="date" class="field" [(ngModel)]="rendicionForm.periodo_fin" /></div>
+                <div><label class="label">Reposición (opcional)</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="rendicionForm.monto_reposicion" /></div>
+                <div class="flex items-end justify-end"><button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="crearRendicion()">Rendir</button></div>
+              </div>
+            }
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Periodo</th><th class="text-right">Gastos</th><th class="text-right">Reposición</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                  @for (row of rendiciones(); track row.id) {
+                    <tr>
+                      <td>{{ date(row.periodo_inicio) }} al {{ date(row.periodo_fin) }}</td>
+                      <td class="text-right">{{ money(row.monto_gastos, caja.moneda) }}</td>
+                      <td class="text-right">{{ money(row.monto_reposicion, caja.moneda) }}</td>
+                      <td><app-chip [tone]="rendicionTone(row.estado)" [label]="row.estado" /></td>
+                      <td class="text-right">
+                        @if (canApprove() && row.estado === 'EN_REVISION') {
+                          <button type="button" class="btn-primary btn-sm" [disabled]="busy()" (click)="aprobarRendicion(row)">Aprobar</button>
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="py-8 text-center text-slate-400">Sin rendiciones registradas.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+
+    @case ('impuestos') {
+      <section class="grid gap-4 xl:grid-cols-2">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">IGV mensual</h2>
+              <p class="text-xs text-slate-500">IGV de ventas menos IGV de compras.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Periodo</th><th class="text-right">IGV ventas</th><th class="text-right">IGV compras</th><th class="text-right">Resultado</th></tr></thead>
+              <tbody>
+                @for (row of igv(); track row.periodo) {
+                  <tr>
+                    <td>{{ row.periodo }}</td>
+                    <td class="text-right">{{ money(row.igv_ventas) }}</td>
+                    <td class="text-right">{{ money(row.igv_compras) }}</td>
+                    <td class="text-right font-medium" [class.text-red-600]="row.igv_resultado < 0">{{ money(row.igv_resultado) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="py-8 text-center text-slate-400">Sin movimientos de IGV.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">SENCICO mensual</h2>
+              <p class="text-xs text-slate-500">Aporte calculado sobre valorizaciones de obra facturadas.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Periodo</th><th class="text-right">Ingresos obra</th><th class="text-right">Tasa</th><th class="text-right">SENCICO</th></tr></thead>
+              <tbody>
+                @for (row of sencico(); track row.periodo) {
+                  <tr>
+                    <td>{{ row.periodo }}</td>
+                    <td class="text-right">{{ money(row.ingresos_construccion) }}</td>
+                    <td class="text-right">{{ row.tasa * 100 }}%</td>
+                    <td class="text-right font-medium">{{ money(row.sencico) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="py-8 text-center text-slate-400">Sin valorizaciones facturadas.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    }
+
+    @case ('rentabilidad') {
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Rentabilidad por obra</h2>
+            <p class="text-xs text-slate-500">Margen real contra margen presupuestado, con costos de materiales, tareo, maquinaria, subcontratos y caja chica.</p>
+          </div>
+          <a routerLink="/obras" class="btn-ghost btn-sm">Ir a obras</a>
+        </div>
+        <div class="mx-5 mb-4 rounded-xl border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3">
+          <p class="text-xs font-medium text-slate-500">Base referencial · {{ mercado.config().label }}</p>
+          <div class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+            <div><span class="text-slate-500">Casco gris:</span> <strong>{{ money(referenciaObra()?.precio_referencial || 0) }}/m²</strong></div>
+            <div><span class="text-slate-500">BIM:</span> <strong>{{ money(referenciaBim()?.precio_referencial || 0) }}/hora</strong></div>
+            <div><span class="text-slate-500">Excavadora:</span> <strong>{{ money(referenciaMaquinaria()?.precio_referencial || 0) }}/hora</strong></div>
+          </div>
+          @if (rentabilidadMostrada().some(row => row.esEstimado)) {
+            <p class="hint mt-2">Las filas estimadas usan área de la cotización o del monto contractual. Al registrar valorizaciones, tareo y comprobantes, el módulo mostrará automáticamente los costos reales.</p>
+          }
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Obra</th><th class="text-right">Área m²</th><th class="text-right">Facturado</th>
+                <th class="text-right">Materiales</th><th class="text-right">Mano obra</th><th class="text-right">Maquinaria</th>
+                <th class="text-right">Subcontratos</th><th class="text-right">Gastos gen.</th>
+                <th class="text-right">Costo total</th><th class="text-right">Margen</th><th class="text-right">Margen %</th>
+                <th>Dato</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rentabilidadMostrada(); track row.obra_id) {
+                <tr class="row-link cursor-pointer" tabindex="0" (click)="openRentabilidad(row)" (keydown.enter)="openRentabilidad(row)">
+                  <td>
+                    <p class="font-medium text-aicNavy">{{ row.title }}</p>
+                    <p class="text-xs text-slate-400">{{ row.project_code || 'Sin código' }} · {{ number(row.progress) }}% avance</p>
+                  </td>
+                  <td class="text-right">{{ row.esEstimado ? number(row.areaReferencial) : '—' }}</td>
+                  <td class="text-right">{{ money(row.facturado) }}</td>
+                  <td class="text-right">{{ money(row.materiales) }}</td>
+                  <td class="text-right">{{ money(row.mano_obra) }}</td>
+                  <td class="text-right">{{ money(row.maquinaria) }}</td>
+                  <td class="text-right">{{ money(row.subcontratos) }}</td>
+                  <td class="text-right">{{ money(row.gastos_generales) }}</td>
+                  <td class="text-right font-medium">{{ money(row.total_costos) }}</td>
+                  <td class="text-right font-medium" [class.text-red-600]="row.margen_real < 0">{{ money(row.margen_real) }}</td>
+                  <td class="text-right">{{ row.margen_real_pct === null ? '—' : number(row.margen_real_pct, 1) + '%' }}</td>
+                  <td>
+                    <span class="chip" [class.chip-teal]="row.esEstimado">{{ row.esEstimado ? 'Estimado' : 'Real' }}</span>
+                  </td>
+                  <td class="text-right text-slate-400"><mat-icon class="!h-4 !w-4 !text-base">chevron_right</mat-icon></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="13" class="py-8 text-center text-slate-400">Registra obras para ver la rentabilidad estimada.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('garantias') {
+      <section class="rise space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="panel-title">Cartas fianza y garantías</h2>
+            <p class="text-xs text-slate-500">
+              {{ garantiasPorVencer().length }} por vencer en los próximos 30 días. Las alertas se envían a Administración y Gerencia.
+            </p>
+          </div>
+          @if (canManageGarantias()) {
+            <button type="button" class="btn-primary btn-sm" (click)="openGarantiaForm()">
+              <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+              Nueva carta fianza
+            </button>
+          }
+        </div>
+
+        @if (garantiasPorVencer().length > 0) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p class="font-medium">Atención: {{ garantiasPorVencer().length }} garantía(s) requieren renovación o devolución.</p>
+            <p class="mt-1">{{ garantiasPorVencer().slice(0, 3).map(row => row.numero + ' · ' + row.banco_o_aseguradora + ' (' + row.dias_restantes + ' días)').join(' | ') }}</p>
+          </div>
+        }
+
+        @if (showGarantiaForm()) {
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">{{ editingGarantiaId() ? 'Editar carta fianza' : 'Nueva carta fianza' }}</h3>
+                <p class="text-xs text-slate-500">El PDF queda disponible para Gerencia y Administración.</p>
+              </div>
+              <button type="button" class="icon-btn" aria-label="Cerrar" (click)="closeGarantiaForm()"><mat-icon>close</mat-icon></button>
+            </div>
+            <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+              <div>
+                <label class="label" for="gar-tipo">Tipo</label>
+                <select id="gar-tipo" class="field" [(ngModel)]="garantiaForm.tipo">
+                  @for (tipo of garantiaTipos; track tipo.value) { <option [value]="tipo.value">{{ tipo.label }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="gar-estado">Estado</label>
+                <select id="gar-estado" class="field" [(ngModel)]="garantiaForm.estado">
+                  @for (estado of garantiaEstados; track estado.value) { <option [value]="estado.value">{{ estado.label }}</option> }
+                </select>
+              </div>
+              <div><label class="label" for="gar-banco">Banco o aseguradora</label><input id="gar-banco" class="field" [(ngModel)]="garantiaForm.banco_o_aseguradora" /></div>
+              <div><label class="label" for="gar-numero">Número</label><input id="gar-numero" class="field" [(ngModel)]="garantiaForm.numero" /></div>
+              <div><label class="label" for="gar-monto">Monto</label><input id="gar-monto" type="number" min="0" step="0.01" class="field" [(ngModel)]="garantiaForm.monto" /></div>
+              <div><label class="label" for="gar-moneda">Moneda</label><select id="gar-moneda" class="field" [(ngModel)]="garantiaForm.moneda"><option value="PEN">PEN</option><option value="USD">USD</option></select></div>
+              <div><label class="label" for="gar-emision">Emisión</label><input id="gar-emision" type="date" class="field" [(ngModel)]="garantiaForm.fecha_emision" /></div>
+              <div><label class="label" for="gar-vencimiento">Vencimiento</label><input id="gar-vencimiento" type="date" class="field" [(ngModel)]="garantiaForm.fecha_vencimiento" /></div>
+              <div>
+                <label class="label" for="gar-contrato">Contrato</label>
+                <select id="gar-contrato" class="field" [(ngModel)]="garantiaForm.contrato_id">
+                  <option [ngValue]="null">Sin contrato</option>
+                  @for (contrato of contratos(); track contrato.id) { <option [ngValue]="contrato.id">{{ contrato.contract_number || contrato.id }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="gar-obra">Obra</label>
+                <select id="gar-obra" class="field" [(ngModel)]="garantiaForm.obra_id">
+                  <option [ngValue]="null">Sin obra</option>
+                  @for (obra of obras(); track obra.id) { <option [ngValue]="obra.id">{{ obra.title }}</option> }
+                </select>
+              </div>
+              <div class="sm:col-span-2"><label class="label" for="gar-file">PDF de la carta fianza</label><input id="gar-file" type="file" accept="application/pdf,.pdf" class="field" (change)="onGarantiaFile($event)" /></div>
+              <div class="sm:col-span-2"><label class="label" for="gar-obs">Observación</label><textarea id="gar-obs" rows="2" class="field" [(ngModel)]="garantiaForm.observacion"></textarea></div>
+              <div class="sm:col-span-2 flex flex-wrap gap-2">
+                <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveGarantia()">{{ busy() ? 'Guardando...' : 'Guardar carta fianza' }}</button>
+                <button type="button" class="btn-ghost" (click)="closeGarantiaForm()">Cancelar</button>
+              </div>
+            </div>
+          </section>
+        }
+
+        <div class="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          <section class="panel overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Garantía</th><th>Contrato / obra</th><th>Vence</th><th class="text-right">Monto</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                  @for (row of garantias(); track row.id) {
+                    <tr class="cursor-pointer" (click)="selectGarantia(row)">
+                      <td>
+                        <p class="font-medium text-aicNavy">{{ garantiaTipoLabel(row.tipo) }}</p>
+                        <p class="text-xs text-slate-500">{{ row.banco_o_aseguradora }} · {{ row.numero }}</p>
+                      </td>
+                      <td>
+                        <p class="text-sm">{{ contratos().find(c => c.id === row.contrato_id)?.contract_number || 'Sin contrato' }}</p>
+                        <p class="text-xs text-slate-400">{{ row.obra?.title || 'Sin obra' }}</p>
+                      </td>
+                      <td>
+                        <p class="text-sm">{{ date(row.fecha_vencimiento) }}</p>
+                        @if (row.dias_restantes !== undefined) {
+                          <p class="text-xs" [class.text-red-600]="row.dias_restantes <= 15" [class.text-amber-700]="row.dias_restantes > 15 && row.dias_restantes <= 30">{{ row.dias_restantes }} día(s)</p>
+                        }
+                      </td>
+                      <td class="text-right font-medium">{{ money(row.monto, row.moneda) }}</td>
+                      <td><span class="chip" [class.chip-ok]="row.estado === 'VIGENTE' || row.estado === 'RENOVADA'" [class.chip-bad]="row.estado === 'EJECUTADA'" [class.chip-neutral]="row.estado === 'DEVUELTA'">{{ garantiaEstadoLabel(row.estado) }}</span></td>
+                      <td class="text-right">
+                        <div class="flex justify-end gap-1">
+                          @if (row.storage_path) {
+                            <button type="button" class="icon-btn" aria-label="Ver PDF" (click)="$event.stopPropagation(); openGarantiaPdf(row)"><mat-icon>visibility</mat-icon></button>
+                          }
+                          @if (canManageGarantias()) {
+                            <button type="button" class="icon-btn" aria-label="Editar" (click)="$event.stopPropagation(); openGarantiaForm(row)"><mat-icon>edit</mat-icon></button>
+                            <button type="button" class="icon-btn text-red-600" aria-label="Eliminar" (click)="$event.stopPropagation(); deleteGarantia(row)"><mat-icon>delete</mat-icon></button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="6" class="py-12 text-center text-slate-400">Sin cartas fianza registradas.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Historial</h3></div>
+            @if (selectedGarantia(); as row) {
+              <div class="px-5 pb-5">
+                <p class="text-sm font-medium text-aicNavy">{{ row.numero }}</p>
+                <p class="text-xs text-slate-500">{{ row.banco_o_aseguradora }}</p>
+                <div class="mt-3 space-y-2">
+                  @for (item of historialGarantia(); track item.id) {
+                    <div class="rounded-lg border border-line px-3 py-2 text-sm">
+                      <p class="font-medium text-aicNavy">{{ item.tipo_movimiento }}</p>
+                      <p class="text-xs text-slate-500">{{ date(item.fecha) }}</p>
+                      @if (item.fecha_vencimiento_nueva) { <p class="text-xs text-slate-500">Nuevo vencimiento: {{ date(item.fecha_vencimiento_nueva) }}</p> }
+                      @if (item.observacion) { <p class="mt-1 text-xs text-slate-600">{{ item.observacion }}</p> }
+                    </div>
+                  } @empty {
+                    <p class="text-sm text-slate-500">Sin movimientos registrados.</p>
+                  }
+                </div>
+              </div>
+            } @else {
+              <p class="px-5 pb-5 text-sm text-slate-500">Selecciona una garantía para ver su historial.</p>
+            }
+          </section>
+        </div>
+      </section>
+    }
+  }
+
+  @if (selectedRentabilidad(); as row) {
+    <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+         (click)="closeRentabilidad()" role="presentation">
+      <section class="drawer-panel flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+               aria-label="Detalle de rentabilidad por obra" role="dialog" aria-modal="true"
+               tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeRentabilidad()">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="code">{{ row.project_code || 'OBRA SIN CÓDIGO' }}</p>
+              <span class="chip" [class.chip-teal]="row.esEstimado">{{ row.esEstimado ? 'Estimado' : 'Real' }}</span>
+            </div>
+            <h2 class="mt-1 text-lg font-semibold text-aicNavy">{{ row.title }}</h2>
+            <p class="mt-1 text-xs text-slate-500">
+              Avance {{ number(row.progress) }}% · Precios de {{ mercado.config().label }} · IGV {{ number(igvTasa() * 100, 0) }}%
+            </p>
+          </div>
+          <button type="button" (click)="closeRentabilidad()" aria-label="Cerrar detalle"
+                  class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 space-y-5 px-5 py-5 sm:px-6">
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="panel kpi-card">
+              <span class="kpi-icon bg-aicNavySoft text-aicNavy"><mat-icon class="!h-5 !w-5 !text-xl">receipt_long</mat-icon></span>
+              <div class="kpi-copy">
+                <p class="kpi-label">Facturado</p>
+                <p class="kpi-value">{{ money(row.facturado) }}</p>
+              </div>
+            </div>
+            <div class="panel kpi-card">
+              <span class="kpi-icon bg-red-50 text-red-700"><mat-icon class="!h-5 !w-5 !text-xl">payments</mat-icon></span>
+              <div class="kpi-copy">
+                <p class="kpi-label">Costo total</p>
+                <p class="kpi-value">{{ money(row.total_costos) }}</p>
+              </div>
+            </div>
+            <div class="panel kpi-card">
+              <span class="kpi-icon" [class.bg-emerald-50]="row.margen_real >= 0" [class.text-emerald-700]="row.margen_real >= 0"
+                    [class.bg-red-50]="row.margen_real < 0" [class.text-red-700]="row.margen_real < 0">
+                <mat-icon class="!h-5 !w-5 !text-xl">trending_up</mat-icon>
+              </span>
+              <div class="kpi-copy">
+                <p class="kpi-label">Margen</p>
+                <p class="kpi-value">{{ money(row.margen_real) }}</p>
+              </div>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Composición del costo</h3>
+                <p class="text-xs text-slate-500">Participación de cada rubro dentro del costo total.</p>
+              </div>
+              <span class="chip chip-neutral">{{ money(row.total_costos) }}</span>
+            </div>
+            <div class="space-y-3 px-5 pb-5">
+              @for (item of detalleCostos(row); track item.etiqueta) {
+                <div>
+                  <div class="mb-1 flex items-center justify-between gap-3 text-sm">
+                    <span class="text-slate-600">{{ item.etiqueta }}</span>
+                    <span class="font-medium tabular-nums text-aicNavy">{{ money(item.valor) }} · {{ number(costoPorcentaje(row, item.valor), 1) }}%</span>
+                  </div>
+                  <div class="progress"><span [style.width.%]="costoPorcentaje(row, item.valor)"></span></div>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Presupuesto y desvío</h3>
+                <p class="text-xs text-slate-500">Comparación contra el margen presupuestado.</p>
+              </div>
+            </div>
+            <div class="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+              <div class="rounded-xl bg-slate-50 px-3 py-2">
+                <p class="text-xs text-slate-500">Subtotal presupuestado</p>
+                <p class="figure">{{ money(row.presupuesto_subtotal) }}</p>
+              </div>
+              <div class="rounded-xl bg-slate-50 px-3 py-2">
+                <p class="text-xs text-slate-500">Total presupuestado</p>
+                <p class="figure">{{ money(row.presupuesto_total) }}</p>
+              </div>
+              <div class="rounded-xl bg-slate-50 px-3 py-2">
+                <p class="text-xs text-slate-500">Utilidad presupuestada</p>
+                <p class="figure">{{ money(row.utilidad_presupuestada) }}</p>
+              </div>
+              <div class="rounded-xl bg-slate-50 px-3 py-2">
+                <p class="text-xs text-slate-500">Margen real / presupuestado</p>
+                <p class="figure">{{ number(row.margen_real_pct, 1) }}% / {{ number(row.margen_presupuestado_pct, 1) }}%</p>
+              </div>
+            </div>
+          </section>
+
+          <div class="rounded-xl border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3">
+            <p class="text-sm font-medium text-aicNavy">Origen del dato</p>
+            @if (row.esEstimado) {
+              <p class="mt-1 text-xs text-slate-600">
+                Estimación con {{ number(row.areaReferencial) }} m² a {{ money(row.precioUnitario) }}/m² de {{ mercado.config().shortLabel }}.
+                Al registrar valorizaciones, tareo, maquinaria y comprobantes, estos valores se reemplazan por costos reales.
+              </p>
+            } @else {
+              <p class="mt-1 text-xs text-slate-600">
+                Valores tomados de valorizaciones aprobadas, partes de tareo, alquileres, comprobantes y caja chica imputados a la obra.
+              </p>
+            }
+          </div>
+        </div>
+
+        <div class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          <p class="text-xs text-slate-500">Actualizado con la información registrada al {{ date(hoy()) }}.</p>
+          <div class="flex gap-2">
+            <button type="button" class="btn-ghost btn-sm" (click)="closeRentabilidad()">Cerrar</button>
+            <a [routerLink]="['/obras', selectedRentabilidad()?.obra_id]" class="btn-primary btn-sm" (click)="closeRentabilidad()">
+              <mat-icon class="!h-4 !w-4 !text-base">open_in_new</mat-icon>
+              Ver obra
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+</div>

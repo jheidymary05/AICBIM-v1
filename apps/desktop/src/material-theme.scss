@@ -1,0 +1,31 @@
+@use '@angular/material' as mat;
+
+// Base estructural de Material 3 (controla formas, elevaciones, tipografía).
+// No usamos sus colores: los sobrescribimos abajo con la paleta real de AIC BIM.
+html {
+  @include mat.theme((
+    color: mat.$azure-palette,
+    typography: 'IBM Plex Sans',
+    density: 0,
+  ));
+}
+
+// Paleta real de AIC BIM, tomada del logo, sobre los tokens de color de Material.
+:root {
+  --mat-sys-primary: #0B2A54;
+  --mat-sys-on-primary: #FFFFFF;
+  --mat-sys-primary-container: #E4F5F7;
+  --mat-sys-on-primary-container: #0B2A54;
+  --mat-sys-secondary: #0F7480;
+  --mat-sys-on-secondary: #FFFFFF;
+  --mat-sys-secondary-container: #E4F5F7;
+  --mat-sys-on-secondary-container: #0F7480;
+  --mat-sys-surface: #FFFFFF;
+  --mat-sys-on-surface: #141B26;
+  --mat-sys-surface-variant: #F4F6F9;
+  --mat-sys-on-surface-variant: #5B6B80;
+  --mat-sys-outline: #CDD1D9;
+  --mat-sys-outline-variant: #E1E4EA;
+  --mat-sys-error: #DC2626;
+  --mat-sys-on-error: #FFFFFF;
+}

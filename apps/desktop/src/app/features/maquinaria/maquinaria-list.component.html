@@ -1,0 +1,540 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Maquinaria y equipos</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ stats().total }} equipo(s) · {{ stats().disponibles }} disponible(s) · {{ stats().asignados }} en obra
+      </p>
+    </div>
+    @if (canManage()) {
+      <button type="button" class="btn-primary btn-sm" (click)="showCreate() ? showCreate.set(false) : openCreate()">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ showCreate() ? 'close' : 'add' }}</mat-icon>
+        {{ showCreate() ? 'Cancelar' : 'Nuevo equipo' }}
+      </button>
+    }
+  </div>
+
+  @if (!online()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      Sin conexión. Puedes consultar la flota guardada y registrar partes diarios; la aprobación y los alquileres requieren internet.
+    </p>
+  }
+
+  @if (dataWarning()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      {{ dataWarning() }}
+    </p>
+  }
+
+  @if (showCreate()) {
+    <section class="rise panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Registrar equipo</h2>
+          <p class="text-xs text-slate-500">Datos generales, propiedad y tarifas de la ficha de maquinaria.</p>
+        </div>
+      </div>
+      <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div>
+          <label class="label" for="eq-code">Código</label>
+          <input id="eq-code" class="field" [(ngModel)]="equipoForm.codigo" placeholder="EXC-001" />
+        </div>
+        <div>
+          <label class="label" for="eq-internal">Código interno</label>
+          <input id="eq-internal" class="field" [(ngModel)]="equipoForm.codigo_interno" placeholder="Opcional" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="label" for="eq-name">Nombre</label>
+          <input id="eq-name" class="field" [(ngModel)]="equipoForm.nombre" placeholder="Excavadora hidráulica" />
+        </div>
+        <div>
+          <label class="label" for="eq-type">Tipo</label>
+          <select id="eq-type" class="field" [(ngModel)]="equipoForm.tipo">
+            <option value="">Sin tipo</option>
+            @for (item of tiposEquipo; track item) {
+              <option [value]="item">{{ item }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="label" for="eq-brand">Marca</label>
+          <input id="eq-brand" class="field" [(ngModel)]="equipoForm.marca" placeholder="Caterpillar" />
+        </div>
+        <div>
+          <label class="label" for="eq-model">Modelo</label>
+          <input id="eq-model" class="field" [(ngModel)]="equipoForm.modelo" placeholder="320D" />
+        </div>
+        <div>
+          <label class="label" for="eq-plate">Placa</label>
+          <input id="eq-plate" class="field" [(ngModel)]="equipoForm.placa" placeholder="Opcional" />
+        </div>
+        <div>
+          <label class="label" for="eq-owner">Propiedad</label>
+          <select id="eq-owner" class="field" [(ngModel)]="equipoForm.propiedad">
+            @for (item of propiedades; track item) {
+              <option [value]="item">{{ propiedadLabels[item] }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="label" for="eq-meter">Medidor</label>
+          <select id="eq-meter" class="field" [(ngModel)]="equipoForm.tipo_medidor">
+            @for (item of medidores; track item) {
+              <option [value]="item">{{ item === 'HOROMETRO' ? 'Horómetro' : item === 'KILOMETRAJE' ? 'Kilometraje' : 'Días' }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="label" for="eq-reading">Lectura actual</label>
+          <input id="eq-reading" type="number" min="0" step="0.1" class="field" [(ngModel)]="equipoForm.lectura_actual" />
+        </div>
+        <div>
+          <label class="label" for="eq-status">Estado</label>
+          <select id="eq-status" class="field" [(ngModel)]="equipoForm.estado">
+            @for (item of estados; track item) {
+              <option [value]="item">{{ labels[item] }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="label" for="eq-internal-rate">Tarifa interna (S/ h)</label>
+          <input id="eq-internal-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_interna_hora" [disabled]="!canSetPrices()" />
+        </div>
+        <div>
+          <label class="label" for="eq-commercial-rate">Tarifa comercial (S/ h)</label>
+          <input id="eq-commercial-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_comercial_hora" [disabled]="!canSetPrices()" />
+        </div>
+        <div>
+          <label class="label" for="eq-day-rate">Tarifa comercial (S/ día)</label>
+          <input id="eq-day-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_comercial_dia" [disabled]="!canSetPrices()" />
+        </div>
+        <div class="flex items-end">
+          <button type="button" class="btn-primary w-full" [disabled]="busy() === 'create'" (click)="create()">
+            <mat-icon class="!h-4 !w-4 !text-base">save</mat-icon>
+            {{ busy() === 'create' ? 'Guardando...' : 'Registrar equipo' }}
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+
+  <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4" style="--i: 1">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-6 !w-6 !text-2xl">precision_manufacturing</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Flota total</p>
+        <p class="figure text-2xl">{{ stats().total }}</p>
+        <p class="text-[11px] text-slate-400">{{ number(stats().horas, 0) }} h usadas este mes</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">check_circle</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Disponibles</p>
+        <p class="figure text-2xl">{{ stats().disponibles }}</p>
+        <p class="text-[11px] text-slate-400">{{ stats().asignados }} asignado(s)</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">build</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">En mantenimiento</p>
+        <p class="figure text-2xl">{{ stats().mantenimiento }}</p>
+        <p class="text-[11px] text-slate-400">Costo del mes {{ money(stats().costo) }}</p>
+      </div>
+    </div>
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [class.border-amber-300]="stats().alertas > 0"
+            (click)="filter.set('alerta'); activeTab.set('flota')">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">notification_important</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Con alertas</p>
+        <p class="figure text-2xl">{{ stats().alertas }}</p>
+        <p class="text-[11px] text-slate-400">Documentos u órdenes abiertas</p>
+      </div>
+    </button>
+  </section>
+
+  <nav class="rise flex gap-1 overflow-x-auto border-b border-line" style="--i: 2" aria-label="Secciones de maquinaria">
+    @for (tab of tabs; track tab.key) {
+      <button type="button"
+              class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+              [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+              [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+              (click)="setTab(tab.key)">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+        {{ tab.label }}
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('flota') {
+      <div class="rise flex flex-wrap items-center gap-3" style="--i: 3">
+        <div class="relative w-full max-w-sm">
+          <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+          <input class="field !pl-10" placeholder="Buscar código, equipo, placa u obra" aria-label="Buscar maquinaria"
+                 [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        </div>
+        <div class="flex flex-wrap gap-1">
+          @for (item of filters; track item.key) {
+            <button type="button" class="btn-ghost btn-sm"
+                    [class.bg-aicNavySoft]="filter() === item.key"
+                    [class.text-aicNavy]="filter() === item.key"
+                    (click)="filter.set(item.key)">{{ item.label }}</button>
+          }
+        </div>
+        <span class="ml-auto text-xs text-slate-500">{{ visible().length }} equipo(s)</span>
+      </div>
+
+      @if (isLoading()) {
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-[250px] !rounded-2xl"></div> }
+        </div>
+      } @else if (visible().length === 0) {
+        <section class="panel px-6 py-14 text-center">
+          <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-aicNavySoft text-aicNavy">
+            <mat-icon class="!h-7 !w-7 !text-3xl">precision_manufacturing</mat-icon>
+          </span>
+          <p class="mt-4 text-sm font-medium text-aicNavy">
+            {{ flota().length === 0 ? 'Todavía no hay equipos registrados.' : 'Ningún equipo coincide con los filtros.' }}
+          </p>
+          <p class="mt-1 text-sm text-slate-500">
+            {{ flota().length === 0 ? 'Registra la primera máquina para controlar su uso y mantenimiento.' : 'Prueba con otra búsqueda o estado.' }}
+          </p>
+        </section>
+      } @else {
+        <section class="rise grid gap-4 sm:grid-cols-2 xl:grid-cols-3" style="--i: 4" aria-label="Flota">
+          @for (row of visible(); track row.id) {
+            <button type="button" class="card-lift panel flex flex-col gap-4 p-5 text-left" (click)="open(row)">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="code">{{ row.codigo_interno || row.codigo }}</p>
+                  <h2 class="mt-1 truncate text-base font-semibold text-aicNavy">{{ row.nombre }}</h2>
+                  <p class="mt-0.5 truncate text-xs text-slate-500">
+                    {{ row.marca || 'Sin marca' }} {{ row.modelo || '' }} · {{ propiedadLabels[row.propiedad] }}
+                  </p>
+                </div>
+                <app-chip [tone]="tone(row.estado)" [label]="label(row.estado)" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p class="text-slate-400">Ubicación actual</p>
+                  <p class="mt-0.5 truncate font-medium text-aicNavy">{{ row.obra_actual || row.ubicacion_actual || 'Sin asignar' }}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">Medidor</p>
+                  <p class="mt-0.5 font-medium text-aicNavy">{{ number(row.lectura_actual) }} {{ row.tipo_medidor === 'HOROMETRO' ? 'h' : row.tipo_medidor === 'KILOMETRAJE' ? 'km' : 'd' }}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">Horas del mes</p>
+                  <p class="mt-0.5 font-semibold text-aicNavy">{{ number(row.horas_mes) }} h</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">Costo del mes</p>
+                  <p class="mt-0.5 font-semibold text-aicNavy">{{ money(row.costo_mes) }}</p>
+                </div>
+              </div>
+
+              @if (row.proximo_mantenimiento !== null) {
+                <p class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  Próximo mantenimiento a {{ number(row.proximo_mantenimiento) }} de lectura
+                </p>
+              }
+
+              @if (hasAlert(row)) {
+                <p class="mt-auto flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                  <mat-icon class="!h-4 !w-4 !text-base">notification_important</mat-icon>
+                  {{ alertText(row) }}
+                </p>
+              }
+            </button>
+          }
+        </section>
+      }
+    }
+
+    @case ('calendario') {
+      <section class="rise panel" style="--i: 3">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Disponibilidad y asignaciones</h2>
+            <p class="text-xs text-slate-500">Equipos comprometidos en obra o alquilados a terceros.</p>
+          </div>
+          <span class="text-xs text-slate-500">{{ proximasSalidas().length }} asignación(es) vigente(s)</span>
+        </div>
+        @if (proximasSalidas().length === 0) {
+          <p class="px-5 pb-5 text-sm text-slate-500">No hay asignaciones vigentes registradas.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Equipo</th>
+                  <th>Modalidad</th>
+                  <th>Obra / cliente</th>
+                  <th>Operador</th>
+                  <th>Inicio</th>
+                  <th>Fin previsto</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of proximasSalidas(); track row.id) {
+                  <tr>
+                    <td>
+                      <p class="font-medium text-aicNavy">{{ row.codigo_interno || row.equipo }}</p>
+                      <p class="text-xs text-slate-500">{{ row.equipo }}</p>
+                    </td>
+                    <td>{{ modalidadLabels[row.modalidad] }}</td>
+                    <td>{{ row.obra || row.cliente || row.proveedor || '—' }}</td>
+                    <td>{{ row.operador || '—' }}</td>
+                    <td>{{ row.fecha_inicio }}</td>
+                    <td>{{ row.fecha_fin }}</td>
+                    <td><app-chip [tone]="row.estado === 'ACTIVA' ? 'teal' : 'neutral'" [label]="row.estado === 'ACTIVA' ? 'Activa' : row.estado" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('alquileres') {
+      <div class="space-y-4">
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Alquiler facturable</h2>
+              <p class="text-xs text-slate-500">Partes aprobados de equipos alquilados a terceros, por cliente y período.</p>
+            </div>
+            @if (canAlquiler() && online()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showValorizacion() ? showValorizacion.set(false) : openValorizacion()">
+                <mat-icon class="!h-4 !w-4 !text-base">receipt_long</mat-icon>
+                Generar valorización
+              </button>
+            }
+          </div>
+
+          @if (showValorizacion()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div>
+                <label class="label" for="val-client">Cliente</label>
+                <select id="val-client" class="field" [(ngModel)]="valorizacionForm.cliente_id">
+                  <option value="">Selecciona un cliente</option>
+                  @for (cliente of clientes(); track cliente.id) {
+                    <option [value]="cliente.id">{{ clienteLabel(cliente) }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="val-start">Período desde</label>
+                <input id="val-start" type="date" class="field" [(ngModel)]="valorizacionForm.periodo_inicio" />
+              </div>
+              <div>
+                <label class="label" for="val-end">Período hasta</label>
+                <input id="val-end" type="date" class="field" [(ngModel)]="valorizacionForm.periodo_fin" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'valorizacion'" (click)="generarValorizacion()">
+                  {{ busy() === 'valorizacion' ? 'Generando...' : 'Generar valorización' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (facturables().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">No hay horas facturables pendientes.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>Equipo</th>
+                    <th>Período</th>
+                    <th>Horas</th>
+                    <th>Importe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of facturables(); track row.cliente_id + row.equipo_id + row.periodo) {
+                    <tr>
+                      <td>{{ row.cliente }}</td>
+                      <td>
+                        <p class="font-medium text-aicNavy">{{ row.codigo_interno || row.equipo }}</p>
+                        <p class="text-xs text-slate-500">{{ row.equipo }}</p>
+                      </td>
+                      <td>{{ row.periodo }}</td>
+                      <td>{{ number(row.horas) }}</td>
+                      <td class="font-semibold text-aicNavy">{{ money(row.importe) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="rise panel" style="--i: 4">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Valorizaciones de alquiler</h2>
+              <p class="text-xs text-slate-500">Documentos generados con detracción de arrendamiento de bienes.</p>
+            </div>
+          </div>
+          @if (showFactura()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div>
+                <label class="label" for="fact-serie">Serie</label>
+                <input id="fact-serie" class="field" [(ngModel)]="facturaForm.serie" placeholder="F001" />
+              </div>
+              <div>
+                <label class="label" for="fact-numero">Número</label>
+                <input id="fact-numero" class="field" [(ngModel)]="facturaForm.numero" placeholder="0000123" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'factura'" (click)="emitirFactura()">
+                  {{ busy() === 'factura' ? 'Emitiendo...' : 'Emitir factura' }}
+                </button>
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-ghost w-full" (click)="showFactura.set(false)">Cancelar</button>
+              </div>
+            </div>
+          }
+          @if (valorizaciones().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Aún no hay valorizaciones de alquiler.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Número</th>
+                    <th>Cliente</th>
+                    <th>Período</th>
+                    <th>Subtotal</th>
+                    <th>IGV</th>
+                    <th>Detracción</th>
+                    <th>Neto</th>
+                    <th>Estado</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of valorizaciones(); track row.id) {
+                    <tr>
+                      <td class="font-medium text-aicNavy">{{ row.numero }}</td>
+                      <td>{{ row.cliente ? clienteLabel(row.cliente) : '—' }}</td>
+                      <td>{{ row.periodo_inicio }} → {{ row.periodo_fin }}</td>
+                      <td>{{ money(row.subtotal) }}</td>
+                      <td>{{ money(row.igv) }}</td>
+                      <td>{{ money(row.detraccion_monto) }} ({{ number(row.detraccion_pct, 0) }}%)</td>
+                      <td class="font-semibold text-aicNavy">{{ money(row.neto_pagar) }}</td>
+                      <td><app-chip [tone]="row.estado === 'FACTURADA' ? 'ok' : row.estado === 'ANULADA' ? 'bad' : 'warn'" [label]="row.estado" /></td>
+                      <td>
+                        @if (canAlquiler() && online() && row.estado !== 'FACTURADA' && row.estado !== 'ANULADA') {
+                          <button type="button" class="btn-ghost btn-sm" (click)="openFactura(row)">Facturar</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="rise panel" style="--i: 5">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Facturas de alquiler</h2>
+              <p class="text-xs text-slate-500">Comprobantes emitidos y su detracción.</p>
+            </div>
+          </div>
+          @if (facturas().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Aún no hay facturas emitidas.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Serie / número</th>
+                    <th>Cliente</th>
+                    <th>Emisión</th>
+                    <th>Total</th>
+                    <th>Neto a pagar</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of facturas(); track row.id) {
+                    <tr>
+                      <td class="font-medium text-aicNavy">{{ row.serie }}-{{ row.numero }}</td>
+                      <td>{{ row.cliente ? clienteLabel(row.cliente) : '—' }}</td>
+                      <td>{{ row.fecha_emision }}</td>
+                      <td>{{ money(row.total) }}</td>
+                      <td class="font-semibold text-aicNavy">{{ money(row.neto_pagar) }}</td>
+                      <td><app-chip [tone]="row.estado === 'EMITIDA' ? 'ok' : 'bad'" [label]="row.estado" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+
+  @if (alertasDocumentos().length > 0 || alertasMantenimiento().length > 0) {
+    <section class="rise grid gap-4 xl:grid-cols-2" style="--i: 6">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Documentos por vencer</h2>
+          <span class="text-xs text-slate-500">{{ alertasDocumentos().length }}</span>
+        </div>
+        <div class="space-y-2 px-5 pb-5">
+          @for (row of alertasDocumentos().slice(0, 6); track row.id) {
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+              <div class="min-w-0">
+                <p class="truncate font-medium text-aicNavy">{{ row.codigo_interno || row.equipo }}</p>
+                <p class="truncate text-slate-500">{{ row.documento }}</p>
+              </div>
+              <app-chip [tone]="row.nivel_alerta === 'VENCIDO' ? 'bad' : row.nivel_alerta === 'CRITICO' ? 'bad' : 'warn'"
+                        [label]="row.dias_restantes < 0 ? 'Vencido' : row.dias_restantes + ' días'" />
+            </div>
+          }
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Mantenimientos próximos</h2>
+          <span class="text-xs text-slate-500">{{ alertasMantenimiento().length }}</span>
+        </div>
+        <div class="space-y-2 px-5 pb-5">
+          @for (row of alertasMantenimiento().slice(0, 6); track row.id) {
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+              <div class="min-w-0">
+                <p class="truncate font-medium text-aicNavy">{{ row.codigo_interno || row.equipo }}</p>
+                <p class="truncate text-slate-500">{{ row.plan }}</p>
+              </div>
+              <app-chip [tone]="row.alerta ? 'warn' : 'neutral'"
+                        [label]="row.faltan === null ? 'Sin lectura' : row.faltan + ' ' + (row.tipo_intervalo === 'HORAS' ? 'h' : row.tipo_intervalo === 'KILOMETROS' ? 'km' : 'd')" />
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+  }
+</div>

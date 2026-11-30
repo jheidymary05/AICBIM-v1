@@ -1,0 +1,207 @@
+<div class="space-y-6">
+  <section class="panel rise overflow-hidden border-aicNavy/10">
+    <div class="grid-paper relative overflow-hidden bg-aicNavy px-6 py-7 text-white sm:px-8">
+      <span class="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[18px] border-white/5" aria-hidden="true"></span>
+      <p class="code relative !text-aicTealSoft">CONFIGURACIÓN BASE</p>
+      <h1 class="relative mt-1 text-2xl font-semibold sm:text-3xl">Empresa y parámetros</h1>
+      <p class="relative mt-2 max-w-2xl text-sm text-white/65">
+        Datos de AIC BIM S.A.C. y reglas que deben permanecer configurables. Los valores tributarios se leerán de tablas de configuración, no del código.
+      </p>
+    </div>
+
+    <div class="grid gap-4 px-6 py-6 sm:grid-cols-2 lg:grid-cols-4 sm:px-8">
+      <div class="rounded-xl border border-line bg-slate-50/70 p-4">
+        <p class="code">Razón social</p>
+        <p class="mt-1 text-sm font-semibold text-aicNavy">{{ company.legalName }}</p>
+      </div>
+      <div class="rounded-xl border border-line bg-slate-50/70 p-4">
+        <p class="code">RUC</p>
+        <p class="mt-1 text-sm font-semibold tabular-nums text-aicNavy">{{ company.ruc }}</p>
+      </div>
+      <div class="rounded-xl border border-line bg-slate-50/70 p-4">
+        <p class="code">Tipo de sociedad</p>
+        <p class="mt-1 text-sm font-semibold text-aicNavy">{{ company.type }}</p>
+      </div>
+      <div class="rounded-xl border border-line bg-slate-50/70 p-4">
+        <p class="code">Régimen tributario</p>
+        <p class="mt-1 text-sm font-semibold text-aicNavy">{{ company.taxRegime }}</p>
+      </div>
+
+      <div class="rounded-xl border border-line bg-white p-4 sm:col-span-2">
+        <p class="code">Domicilio fiscal</p>
+        <p class="mt-1 text-sm font-medium text-slate-700">{{ company.fiscalAddress }}</p>
+      </div>
+      <div class="rounded-xl border border-line bg-white p-4 sm:col-span-2">
+        <p class="code">Comprobantes electrónicos</p>
+        <p class="mt-1 text-sm text-slate-700">
+          Hoy: <strong class="font-semibold text-aicNavy">{{ company.eInvoicing.current }}</strong>.
+          Diseño preparado para <strong class="font-semibold text-aicNavy">{{ company.eInvoicing.planned }}</strong>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rise" style="--i: 1">
+    <div class="mb-3 flex items-end justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-aicNavy">Líneas de negocio</h2>
+        <p class="text-xs text-slate-500">Comparten clientes, personal y dinero, pero se operan distinto.</p>
+      </div>
+      <span class="chip chip-neutral">2 líneas</span>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      @for (line of lines; track line.key) {
+        <article class="panel card-lift p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="code">CIIU {{ line.ciiu }}</p>
+              <h3 class="mt-1 text-[15px] font-semibold text-aicNavy">{{ line.name }}</h3>
+            </div>
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+              <mat-icon class="!h-5 !w-5 !text-xl">{{ line.key === 'consultoria' ? 'architecture' : 'construction' }}</mat-icon>
+            </span>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-slate-600">{{ line.description }}</p>
+          <div class="mt-4 flex flex-wrap gap-1.5">
+            @for (measure of line.measures; track measure) {
+              <span class="chip chip-neutral">{{ measure }}</span>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="panel rise p-6" style="--i: 2">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-aicNavy">Parámetros tributarios</h2>
+        <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+          Se editan aquí, con vigencia y auditoría. Ningún valor tributario se escribe en el código.
+        </p>
+      </div>
+      @if (current()?.updated_at) {
+        <span class="chip chip-neutral">Actualizado {{ current()?.updated_at?.slice(0, 10) }}</span>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="mt-5 text-sm text-slate-500">Cargando parámetros…</p>
+    } @else {
+      <form class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" (ngSubmit)="save()">
+        <label class="block">
+          <span class="label">IGV (%)</span>
+          <input class="field tabular-nums" type="number" min="0" max="100" step="0.01" [(ngModel)]="igvPct" name="igv" />
+        </label>
+        <label class="block">
+          <span class="label">SENCICO (%)</span>
+          <input class="field tabular-nums" type="number" min="0" max="100" step="0.001" [(ngModel)]="sencicoPct" name="sencico" />
+        </label>
+        <label class="block">
+          <span class="label">UIT (S/)</span>
+          <input class="field tabular-nums" type="number" min="0" step="0.01" [(ngModel)]="uitValor" name="uit" />
+        </label>
+        <label class="block">
+          <span class="label">Límite Gerencia (S/)</span>
+          <input class="field tabular-nums" type="number" min="0" step="0.01" [(ngModel)]="limiteGerencia" name="limiteGerencia" placeholder="Sin límite" />
+        </label>
+        <label class="block">
+          <span class="label">Límite Administración (S/)</span>
+          <input class="field tabular-nums" type="number" min="0" step="0.01" [(ngModel)]="limiteAdmin" name="limiteAdmin" placeholder="Sin límite" />
+        </label>
+        <label class="block">
+          <span class="label">Límite Coordinación (S/)</span>
+          <input class="field tabular-nums" type="number" min="0" step="0.01" [(ngModel)]="limiteCoordinador" name="limiteCoordinador" placeholder="Sin límite" />
+        </label>
+        <label class="block">
+          <span class="label">Moneda base</span>
+          <select class="field" [(ngModel)]="monedaBase" name="monedaBase">
+            <option value="PEN">PEN · Sol</option>
+            <option value="USD">USD · Dólar</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="label">Vigente desde</span>
+          <input class="field" type="date" [(ngModel)]="vigenteDesde" name="vigenteDesde" />
+        </label>
+        <div class="flex items-end">
+          <button type="submit" class="btn-primary h-10 w-full" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : 'Guardar parámetros' }}
+          </button>
+        </div>
+      </form>
+
+      @if (error()) {
+        <p class="form-error mt-4" role="alert">{{ error() }}</p>
+      }
+      @if (saved()) {
+        <p class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" role="status">
+          {{ offlineSaved ? 'Guardado en este equipo. Se sincronizará al reconectar.' : 'Parámetros guardados y auditados.' }}
+        </p>
+      }
+    }
+
+    <div class="mt-6 grid gap-3 sm:grid-cols-3">
+      @for (catalog of catalogs; track catalog.title) {
+        <div class="rounded-xl border border-dashed border-line bg-slate-50/60 p-4">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-aicNavy">{{ catalog.title }}</p>
+            <mat-icon class="!h-4 !w-4 !text-base text-slate-400">{{ catalog.icon }}</mat-icon>
+          </div>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ catalog.detail }}</p>
+          <p class="mt-2 font-mono text-[10px] uppercase tracking-wide text-slate-400">Tabla creada · edición pendiente</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="panel rise p-6" style="--i: 2">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-aicNavy">Notificaciones por correo</h2>
+        <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+          Habilita el envío de correos para los eventos configurados. Cada usuario decide qué eventos recibe desde Notificaciones.
+        </p>
+      </div>
+      <button type="button" role="switch" [attr.aria-checked]="notificacionesEmail()"
+              class="relative h-7 w-12 shrink-0 rounded-full transition"
+              [class.bg-aicTeal]="notificacionesEmail()" [class.bg-slate-300]="!notificacionesEmail()"
+              [disabled]="savingNotificaciones()" (click)="toggleNotificacionesEmail()"
+              [attr.aria-label]="notificacionesEmail() ? 'Desactivar correos' : 'Activar correos'">
+        <span class="absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all"
+              [class.left-1]="!notificacionesEmail()" [class.left-6]="notificacionesEmail()"></span>
+      </button>
+    </div>
+    <p class="mt-3 text-xs text-slate-500">
+      Estado: <span class="font-medium" [class.text-emerald-700]="notificacionesEmail()" [class.text-slate-500]="!notificacionesEmail()">{{ notificacionesEmail() ? 'Correos habilitados' : 'Solo notificaciones en la app' }}</span>
+    </p>
+    @if (notificacionesError()) {
+      <p class="form-error mt-3" role="alert">{{ notificacionesError() }}</p>
+    }
+    @if (notificacionesSaved()) {
+      <p class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" role="status">
+        Preferencia guardada.
+      </p>
+    }
+  </section>
+
+  <section class="rise" style="--i: 3">
+    <div class="mb-3">
+      <h2 class="text-base font-semibold text-aicNavy">Principios obligatorios</h2>
+      <p class="text-xs text-slate-500">Reglas de diseño que ninguna pantalla ni módulo puede saltarse.</p>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      @for (principle of principles; track principle.title) {
+        <article class="panel p-5">
+          <span class="grid h-10 w-10 place-items-center rounded-xl bg-aicTealSoft text-aicTealDeep">
+            <mat-icon class="!h-5 !w-5 !text-xl">{{ principle.icon }}</mat-icon>
+          </span>
+          <h3 class="mt-3 text-sm font-semibold text-aicNavy">{{ principle.title }}</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ principle.detail }}</p>
+        </article>
+      }
+    </div>
+  </section>
+</div>

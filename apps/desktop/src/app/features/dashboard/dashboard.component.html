@@ -1,0 +1,316 @@
+@if (isLoading()) {
+  <div class="space-y-6">
+    <div class="skeleton h-9 w-72"></div>
+    <div class="skeleton h-28"></div>
+    <div class="grid gap-6 lg:grid-cols-3">
+      <div class="skeleton h-80 lg:col-span-2"></div>
+      <div class="skeleton h-80"></div>
+    </div>
+  </div>
+} @else {
+  <div class="space-y-6">
+
+    <div class="rise flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold text-aicNavy">{{ greeting }}, {{ firstName() }}</h1>
+        <p class="mt-1 text-sm text-slate-500">{{ today }}</p>
+      </div>
+      <div class="flex gap-2">
+        <a routerLink="/clientes" [queryParams]="{ nuevo: 1 }" class="btn-ghost">Nuevo cliente</a>
+        <a routerLink="/cotizaciones" [queryParams]="{ estado: 'en_revision' }" class="btn-primary">Revisar cotizaciones</a>
+      </div>
+    </div>
+
+    @if (loadFailed()) {
+      <p class="form-error" role="alert">No se pudieron cargar todos los datos. Revisa tu conexión y recarga la página.</p>
+    }
+
+    @if (canSeeGarantias() && garantiasPorVencer().length > 0) {
+      <section class="rise rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4" style="--i: 1">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
+              <mat-icon class="!h-5 !w-5 !text-xl">verified_user</mat-icon>
+            </span>
+            <div>
+              <h2 class="text-sm font-semibold text-amber-900">{{ garantiasPorVencer().length }} carta(s) fianza por vencer</h2>
+              <p class="mt-1 text-xs text-amber-800">
+                {{ garantiasPorVencer().slice(0, 3).map(g => g.numero + ' · ' + g.banco_o_aseguradora + ' (' + g.dias_restantes + ' días)').join(' | ') }}
+              </p>
+            </div>
+          </div>
+          <a routerLink="/finanzas" [queryParams]="{ tab: 'garantias' }" class="btn-ghost btn-sm">Revisar garantías</a>
+        </div>
+      </section>
+    }
+
+    <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4" style="--i: 1">
+      <div class="panel flex items-start gap-4 p-5">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
+          <mat-icon class="!h-6 !w-6 !text-2xl">request_quote</mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500">Cotizaciones por atender</p>
+          <p class="figure mt-0.5 text-3xl">{{ shown(pending().length) }}</p>
+          <p class="mt-0.5 truncate text-[11px] text-slate-500">
+            {{ pending().length === 0 ? 'Todo al día.' : 'La más antigua llegó ' + ago(pending()[pending().length - 1].created_at) + '.' }}
+          </p>
+        </div>
+      </div>
+
+      <div class="panel flex items-start gap-4 p-5">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+          <mat-icon class="!h-6 !w-6 !text-2xl">engineering</mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500">Proyectos en curso</p>
+          <p class="figure mt-0.5 text-3xl">{{ shown(activeProjects().length) }}</p>
+          <p class="mt-0.5 text-[11px] text-slate-500">Avance medio {{ shown(avgProgress()) }}%</p>
+        </div>
+      </div>
+
+      <div class="panel flex items-start gap-4 p-5">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicTealSoft text-aicTealDeep">
+          <mat-icon class="!h-6 !w-6 !text-2xl">groups</mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500">Clientes</p>
+          <p class="figure mt-0.5 text-3xl">{{ shown(clientCount()) }}</p>
+          <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ empresas() }} empresas o entidades, {{ naturales() }} personas</p>
+        </div>
+      </div>
+
+      <div class="panel flex items-start gap-4 p-5">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+          <mat-icon class="!h-6 !w-6 !text-2xl">event_available</mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500">Próxima entrega</p>
+          @if (nextDelivery(); as next) {
+            <p class="figure mt-0.5 text-2xl">{{ dueLabel(next.days) }}</p>
+            <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ next.project.title }}</p>
+          } @else {
+            <p class="figure mt-0.5 text-3xl text-slate-300">-</p>
+            <p class="mt-0.5 text-[11px] text-slate-500">Sin fechas de entrega cargadas.</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="rise" style="--i: 2">
+      <div class="mb-3">
+        <h2 class="text-base font-semibold text-aicNavy">{{ roleTitle() }}</h2>
+        <p class="text-xs text-slate-500">{{ roleSubtitle() }}</p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        @for (metric of roleMetrics(); track metric.label) {
+          <a [routerLink]="metric.route" class="card-lift panel flex items-start gap-3 p-4">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+              <mat-icon class="!h-5 !w-5 !text-xl">{{ metric.icon }}</mat-icon>
+            </span>
+            <span class="min-w-0">
+              <span class="block text-xs font-medium text-slate-500">{{ metric.label }}</span>
+              <span class="figure mt-0.5 block truncate text-xl text-aicNavy">{{ metric.value }}</span>
+              <span class="mt-0.5 block truncate text-[11px] text-slate-400">{{ metric.detail }}</span>
+            </span>
+          </a>
+        }
+      </div>
+    </section>
+
+    <section class="rise" style="--i: 2">
+      <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-aicNavy">Módulos activos</h2>
+          <p class="text-xs text-slate-500">Accesos directos a lo que ya está en uso.</p>
+        </div>
+        <a routerLink="/modulos" class="link inline-flex items-center gap-1 text-xs">
+          Mapa completo
+          <mat-icon class="!h-4 !w-4 !text-base">arrow_forward</mat-icon>
+        </a>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        @for (m of moduleShortcuts(); track m.name) {
+          <a [routerLink]="m.route!" class="card-lift panel group flex items-center gap-4 p-4">
+            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl" [class]="moduleIconClass[m.status]">
+              <mat-icon class="!h-6 !w-6 !text-2xl">{{ m.icon }}</mat-icon>
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p class="truncate text-sm font-semibold text-aicNavy">{{ m.name }}</p>
+                <app-chip [tone]="moduleStatus[m.status].tone" [label]="moduleStatus[m.status].label" />
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <div class="progress flex-1"><span [style.width.%]="moduleProgress(m)"></span></div>
+                <span class="w-8 text-right text-[10px] font-medium tabular-nums text-slate-500">{{ moduleProgress(m) }}%</span>
+              </div>
+            </div>
+            <mat-icon class="!h-5 !w-5 shrink-0 !text-xl text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-aicTeal">arrow_forward</mat-icon>
+          </a>
+        }
+      </div>
+    </section>
+
+    <section class="panel rise overflow-hidden border-aicNavy/10" style="--i: 3">
+      <div class="grid md:grid-cols-[1fr_auto]">
+        <div class="relative overflow-hidden bg-aicNavy px-5 py-4 text-white">
+          <span class="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full border-[14px] border-white/5" aria-hidden="true"></span>
+          <div class="relative flex items-start gap-3">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 text-aicTealSoft">
+              <mat-icon class="!h-4 !w-4 !text-base">auto_awesome</mat-icon>
+            </span>
+            <div class="min-w-0">
+              <p class="code !text-aicTealSoft">MACHINE LEARNING · CARTERA</p>
+              <h2 class="mt-1 text-base font-semibold leading-snug">{{ mlHeadline() }}</h2>
+              <p class="mt-0.5 text-xs text-white/55">{{ mlDetail() }}</p>
+              <a routerLink="/clientes" class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-aicTealSoft hover:underline">
+                Abrir inteligencia de clientes
+                <mat-icon class="!h-3.5 !w-3.5 !text-sm">arrow_forward</mat-icon>
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 divide-x divide-line bg-white md:min-w-[340px]">
+          <div class="px-4 py-3">
+            <p class="text-[11px] text-slate-500">Prioridad alta</p>
+            <p class="figure mt-1 text-xl">{{ highPriorityClients() }}</p>
+          </div>
+          <div class="px-4 py-3">
+            <p class="text-[11px] text-slate-500">En riesgo</p>
+            <p class="figure mt-1 text-xl" [class]="atRiskClients() > 0 ? 'text-amber-600' : 'text-aicNavy'">{{ atRiskClients() }}</p>
+          </div>
+          <div class="px-4 py-3">
+            <p class="text-[11px] text-slate-500">Propensión</p>
+            <p class="figure mt-1 text-xl">{{ avgClientScore() }}%</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+
+      <section class="panel rise lg:col-span-2" style="--i: 4">
+        <header class="panel-head">
+          <h2 class="panel-title">Proyectos en curso</h2>
+          <a routerLink="/proyectos" class="link">Ver todos</a>
+        </header>
+
+        @if (topProjects().length === 0) {
+          <p class="px-5 pb-8 pt-2 text-sm text-slate-400">Todavía no hay proyectos en curso.</p>
+        } @else {
+          <ul class="divide-y divide-line border-t border-line">
+            @for (p of topProjects(); track p.id) {
+              <li>
+                <a [routerLink]="p.service_line === 'obra' ? ['/obras', p.id] : ['/proyectos', p.id]" class="row-link block px-5 py-3.5">
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-medium text-aicNavy">{{ p.title }}</p>
+                      <p class="mt-0.5 truncate text-xs text-slate-500">
+                        <span class="code">{{ p.project_code }}</span>
+                        <span class="mx-1.5 text-slate-300">/</span>{{ clientName(p.client_id) }}
+                      </p>
+                    </div>
+                    <app-chip [tone]="lineOf(p.service_line).tone" [label]="lineOf(p.service_line).label" />
+                  </div>
+                  <div class="mt-2.5 flex items-center gap-3">
+                    <div class="progress flex-1"><span [style.width.%]="shown(pct(p))"></span></div>
+                    <span class="w-9 text-right text-xs font-medium tabular-nums text-aicNavy">{{ shown(pct(p)) }}%</span>
+                  </div>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div class="space-y-6">
+        <section class="panel rise" style="--i: 5">
+          <header class="panel-head">
+            <h2 class="panel-title">Por atender</h2>
+            <a routerLink="/cotizaciones" class="link">Ver todas</a>
+          </header>
+          @if (pending().length === 0) {
+            <p class="px-5 pb-6 pt-1 text-sm text-slate-400">No hay cotizaciones esperando respuesta.</p>
+          } @else {
+            <ul class="divide-y divide-line border-t border-line">
+              @for (q of pending().slice(0, 4); track q.id) {
+                <li>
+                  <a [routerLink]="['/cotizaciones']" [queryParams]="{ cotizacion: q.id }" class="row-link block px-5 py-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <p class="truncate text-sm font-medium text-aicNavy">{{ q.title }}</p>
+                      <span class="figure shrink-0 text-sm">{{ money(q.total) }}</span>
+                    </div>
+                    <p class="mt-0.5 truncate text-xs text-slate-500">{{ nameOf(q.client) }}, {{ ago(q.created_at) }}</p>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="panel rise p-5" style="--i: 6">
+          <h2 class="panel-title">Cartera por línea</h2>
+          <p class="mt-0.5 text-xs text-slate-500">Proyectos en curso según la línea de servicio.</p>
+
+          <div class="mt-5 flex items-center gap-5">
+            <div class="relative grid h-32 w-32 shrink-0 place-items-center rounded-full" [style.background]="lineRing()">
+              <div class="grid h-[100px] w-[100px] place-items-center rounded-full bg-white text-center">
+                <div>
+                  <p class="figure text-2xl">{{ shown(activeProjects().length) }}</p>
+                  <p class="text-[10px] font-medium uppercase tracking-wide text-slate-400">en curso</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="min-w-0 flex-1 space-y-3">
+              <div>
+                <p class="flex items-center gap-2 text-[13px] text-slate-600">
+                  <span class="h-2.5 w-2.5 rounded-sm bg-aicNavy"></span>
+                  Consultoría BIM
+                  <span class="ml-auto font-medium tabular-nums text-aicNavy">{{ lines().bim }}</span>
+                </p>
+                <p class="mt-0.5 pl-[18px] text-[11px] text-slate-400">{{ round(lines().bimPct) }}% de la cartera</p>
+              </div>
+              <div>
+                <p class="flex items-center gap-2 text-[13px] text-slate-600">
+                  <span class="h-2.5 w-2.5 rounded-sm bg-aicTeal"></span>
+                  Obra civil
+                  <span class="ml-auto font-medium tabular-nums text-aicNavy">{{ lines().obra }}</span>
+                </p>
+                <p class="mt-0.5 pl-[18px] text-[11px] text-slate-400">{{ round(lines().obraPct) }}% de la cartera</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel rise" style="--i: 7">
+      <header class="panel-head">
+        <h2 class="panel-title">Próximas entregas</h2>
+      </header>
+      @if (upcoming().length === 0) {
+        <p class="border-t border-line px-5 py-6 text-sm text-slate-400">
+          Ningún proyecto en curso tiene una fecha de entrega cargada. Puedes asignarla desde Proyectos.
+        </p>
+      } @else {
+        <ul class="divide-y divide-line border-t border-line">
+          @for (u of upcoming(); track u.project.id) {
+            <li>
+              <a [routerLink]="u.project.service_line === 'obra' ? ['/obras', u.project.id] : ['/proyectos', u.project.id]"
+                 class="row-link flex items-center gap-4 px-5 py-3">
+                <span class="code w-24 shrink-0">{{ dbDate(u.date) }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium text-aicNavy">{{ u.project.title }}</p>
+                  <p class="truncate text-xs text-slate-500">{{ clientName(u.project.client_id) }}</p>
+                </div>
+                <app-chip [tone]="dueTone(u.days)" [label]="dueLabel(u.days)" />
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+}

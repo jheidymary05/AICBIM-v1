@@ -1,0 +1,153 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Proyectos</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ counts().todos }} proyectos · avance medio {{ avgProgress() }}%
+        <span class="mx-1.5 text-slate-300">/</span>
+        {{ counts().curso }} en curso
+      </p>
+    </div>
+    <span class="chip chip-navy">
+      <mat-icon class="!h-4 !w-4 !text-base">touch_app</mat-icon>
+      Toca una tarjeta para abrir la ficha
+    </span>
+  </div>
+
+  <div class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4" style="--i: 1">
+    @for (s of statCards; track s.key) {
+      <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+              [style.border-color]="filter() === s.key ? s.activeBorder : null"
+              [style.background]="filter() === s.key ? s.activeBg : null"
+              [attr.aria-pressed]="filter() === s.key" (click)="filter.set(s.key)">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl" [class]="s.iconClass">
+          <mat-icon class="!h-6 !w-6 !text-2xl">{{ s.icon }}</mat-icon>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500">{{ s.label }}</p>
+          <p class="figure text-2xl">{{ counts()[s.key] }}</p>
+          <p class="truncate text-[11px] text-slate-400">{{ s.hint }}</p>
+        </div>
+      </button>
+    }
+  </div>
+
+  <div class="rise flex flex-wrap items-center gap-3" style="--i: 2">
+    <div class="relative w-full max-w-sm">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+      <input class="field !pl-10" placeholder="Buscar proyecto, código, cliente o contrato" aria-label="Buscar proyectos"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+
+    <div class="w-44">
+      <select class="field" aria-label="Filtrar por línea de servicio"
+              [ngModel]="lineFilter()" (ngModelChange)="lineFilter.set($event)">
+        <option value="todas">Todas las líneas</option>
+        <option value="consultoria">Consultoría BIM</option>
+        <option value="obra">Obra civil</option>
+      </select>
+    </div>
+
+    @if (hasFilters()) {
+      <button type="button" class="btn-ghost btn-sm" (click)="clearFilters()">Limpiar</button>
+    }
+
+    <span class="ml-auto text-xs text-slate-500">
+      {{ visible().length }} {{ visible().length === 1 ? 'proyecto' : 'proyectos' }}
+    </span>
+  </div>
+
+  @if (isLoading()) {
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-[320px] !rounded-2xl"></div> }
+    </div>
+  } @else if (visible().length === 0) {
+    <section class="panel px-6 py-14 text-center">
+      <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-7 !w-7 !text-3xl">folder_off</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">
+        {{ projects().length === 0 ? 'Todavía no hay proyectos.' : 'Ningún proyecto coincide con los filtros.' }}
+      </p>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ projects().length === 0 ? 'Se crean automáticamente al aprobar una cotización.' : 'Prueba con otra búsqueda o línea de servicio.' }}
+      </p>
+      @if (projects().length > 0) {
+        <button type="button" class="btn-ghost btn-sm mt-4" (click)="clearFilters()">Ver todos</button>
+      }
+    </section>
+  } @else {
+    <section class="rise grid gap-4 sm:grid-cols-2 xl:grid-cols-3" style="--i: 3" aria-label="Proyectos">
+      @for (p of visible(); track p.id) {
+        <button type="button" class="card-lift panel group flex h-full flex-col overflow-hidden text-left"
+                (click)="openDetail(p)" [attr.aria-label]="'Abrir ficha de ' + p.title">
+          <div class="relative border-b border-line px-5 pb-4 pt-5"
+               [class]="p.service_line === 'obra' ? 'bg-aicTealSoft/50' : 'bg-aicNavySoft/70'">
+            <span class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border-[14px] border-white/40" aria-hidden="true"></span>
+
+            <div class="relative flex items-start justify-between gap-3">
+              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white shadow-sm"
+                    [class]="p.service_line === 'obra' ? 'text-aicTealDeep' : 'text-aicNavy'">
+                <mat-icon class="!h-6 !w-6 !text-2xl">{{ p.service_line === 'obra' ? 'construction' : 'architecture' }}</mat-icon>
+              </span>
+              <div class="flex flex-wrap justify-end gap-1.5">
+                <app-chip [tone]="lineOf(p.service_line).tone" [label]="lineOf(p.service_line).label" />
+                <app-chip [tone]="statusOf(p.status).tone" [label]="statusOf(p.status).label" />
+              </div>
+            </div>
+
+            <p class="code relative mt-4">{{ p.project_code }}</p>
+            <h2 class="relative mt-1 line-clamp-2 min-h-[2.7rem] text-[15px] font-semibold leading-snug text-aicNavy">{{ p.title }}</h2>
+          </div>
+
+          <div class="flex flex-1 flex-col p-5">
+            <p class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+              <mat-icon class="!h-4 !w-4 !text-base text-slate-400">business</mat-icon>
+              <span class="truncate">{{ clientName(p.client_id) }}</span>
+            </p>
+
+            <div class="mt-5 flex items-center gap-4">
+              <div class="progress-ring" [style.background]="ringStyle(p)" [attr.aria-label]="'Avance ' + pct(p) + '%'">
+                <span>{{ pct(p) }}%</span>
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="text-slate-500">Entrega</span>
+                  @if (deliveryInfo(p); as due) {
+                    <span class="font-medium" [class]="due.className">{{ due.label }}</span>
+                  }
+                </div>
+                <p class="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-aicNavy">
+                  <mat-icon class="!h-4 !w-4 !text-base text-slate-400">event</mat-icon>
+                  {{ deliveryText(p) }}
+                </p>
+                <p class="mt-2 flex items-center gap-1.5 truncate text-xs text-slate-500">
+                  <mat-icon class="!h-4 !w-4 !text-base text-slate-400">person</mat-icon>
+                  <span class="truncate">{{ p.coordinator_name || 'Sin coordinador asignado' }}</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
+              @if (p.contract_id || p.contract?.id) {
+                <span class="code truncate text-aicTealDeep hover:underline"
+                      role="link" tabindex="0"
+                      (click)="openContract(p, $event)"
+                      (keydown.enter)="openContract(p, $event)">
+                  CTR {{ contractNumberOf(p) || 'Abrir contrato' }} ↗
+                </span>
+              } @else {
+                <span class="code truncate">Contrato por asignar</span>
+              }
+              <span class="flex shrink-0 items-center gap-1 text-xs font-medium text-aicTealDeep opacity-0 transition group-hover:opacity-100">
+                Ver ficha
+                <mat-icon class="!h-4 !w-4 !text-base transition-transform group-hover:translate-x-0.5">arrow_forward</mat-icon>
+              </span>
+            </div>
+          </div>
+        </button>
+      }
+    </section>
+  }
+</div>

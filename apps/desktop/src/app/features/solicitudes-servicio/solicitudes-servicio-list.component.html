@@ -1,0 +1,478 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div class="flex items-start gap-3">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavy text-white">
+        <mat-icon class="!h-6 !w-6 !text-2xl">support_agent</mat-icon>
+      </span>
+      <div>
+        <h1 class="text-2xl font-semibold text-aicNavy">Solicitudes de servicio</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Pedidos del cliente o capturados por el equipo. Ingeniería propone precio, Gerencia lo aprueba y publica, y el cliente responde desde su app.
+        </p>
+      </div>
+    </div>
+    @if (canCreate()) {
+      <button type="button" class="btn-primary" (click)="openCreate()">
+        <mat-icon class="!h-5 !w-5 !text-xl">add</mat-icon>
+        Registrar solicitud
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="form-error rise" role="alert">{{ error() }}</p>
+  }
+
+  <div class="rise grid gap-3 sm:grid-cols-2 lg:grid-cols-5" style="--i: 1">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">inbox</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Solicitudes</p>
+        <p class="figure text-xl">{{ counts().todos }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-amber-50 text-amber-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">schedule</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Sin precio</p>
+        <p class="figure text-xl">{{ counts().pendientes }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">price_change</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Con precio</p>
+        <p class="figure text-xl">{{ counts().cotizadas }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-indigo-50 text-indigo-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">send</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Enviadas al cliente</p>
+        <p class="figure text-xl">{{ counts().publicadas }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">verified</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Aprobado (sin IGV)</p>
+        <p class="figure text-xl">{{ money(counts().monto) }}</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel rise" style="--i: 2">
+    <div class="panel-head flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="panel-title">Bandeja de solicitudes</h2>
+        <p class="hint">Selecciona una fila para preciar, publicar o registrar la respuesta del cliente.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input class="field !w-56" type="search" placeholder="Buscar solicitud..."
+               [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        <select class="field !w-48" [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+          @for (item of estados; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+        <select class="field !w-48" [ngModel]="tipo()" (ngModelChange)="tipo.set($event)">
+          <option value="todas">Todas las líneas</option>
+          @for (item of tipos; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="solicitudes-table">
+        <thead>
+          <tr>
+            <th>Solicitud</th>
+            <th>Cliente</th>
+            <th>Línea</th>
+            <th>Estado</th>
+            <th class="align-right">Precio</th>
+            <th>Responsable</th>
+            <th>Creada</th>
+            <th class="align-right">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="8" class="empty-cell">Cargando solicitudes...</td></tr>
+          } @else if (filtered().length === 0) {
+            <tr><td colspan="8" class="empty-cell">No hay solicitudes con estos filtros.</td></tr>
+          } @else {
+            @for (row of filtered(); track row.id) {
+              <tr (click)="openDetail(row)" class="cursor-pointer">
+                <td>
+                  <p class="font-semibold text-aicNavy">{{ row.titulo }}</p>
+                  <p class="code mt-0.5">{{ ticketCode(row) }}</p>
+                </td>
+                <td>{{ clientLabel(row) }}</td>
+                <td>{{ typeLabel(row.tipo) }}</td>
+                <td><app-chip [label]="stateLabel(row.estado)" [tone]="statusTone(row.estado)" /></td>
+                <td class="align-right tabular-nums">
+                  {{ money(row.precio_aprobado ?? row.precio_ingeniero) }}
+                </td>
+                <td>{{ row.ingeniero?.full_name || 'Sin asignar' }}</td>
+                <td>{{ dateLabel(row.created_at) }}</td>
+                <td class="align-right">
+                  <button type="button" class="icon-btn" aria-label="Ver solicitud" (click)="$event.stopPropagation(); openDetail(row)">
+                    <mat-icon class="!h-5 !w-5 !text-xl">open_in_full</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (showForm()) {
+  <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+       (click)="closeForm()" role="presentation">
+    <section class="drawer-panel flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+             aria-label="Formulario de solicitud" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+        <div>
+          <p class="code">NUEVA SOLICITUD</p>
+          <h2 class="mt-1 text-lg font-semibold text-aicNavy">Registrar pedido del cliente</h2>
+          <p class="mt-1 text-xs text-slate-500">Queda en estado "Sin precio" hasta que Ingeniería o Gerencia lo valorice.</p>
+        </div>
+        <button type="button" class="drawer-close" aria-label="Cerrar formulario" (click)="closeForm()">
+          <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-4 px-5 py-5 sm:px-6">
+        <div>
+          <label class="label" for="sol-cliente">Cliente</label>
+          <select id="sol-cliente" class="field" [(ngModel)]="form.cliente_id">
+            <option value="">Selecciona un cliente</option>
+            @for (client of clients(); track client.id) {
+              <option [value]="client.id">{{ client.company_name || client.full_name }}</option>
+            }
+          </select>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="label" for="sol-linea">Línea de negocio</label>
+            <select id="sol-linea" class="field" [(ngModel)]="form.tipo">
+              @for (item of tipos; track item.value) {
+                <option [value]="item.value">{{ item.label }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="label" for="sol-unidad">Unidad</label>
+            <select id="sol-unidad" class="field" [(ngModel)]="form.unidad">
+              @for (item of unidades; track item.value) {
+                <option [value]="item.value">{{ item.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="label" for="sol-titulo">Título</label>
+          <input id="sol-titulo" class="field" maxlength="160" [(ngModel)]="form.titulo"
+                 placeholder="Modelado BIM de planta arquitectónica" />
+        </div>
+        <div>
+          <label class="label" for="sol-descripcion">Descripción</label>
+          <textarea id="sol-descripcion" rows="4" maxlength="4000" class="field" [(ngModel)]="form.descripcion"
+                    placeholder="Alcance, entregables, metrado estimado y condiciones."></textarea>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label class="label" for="sol-cantidad">Cantidad</label>
+            <input id="sol-cantidad" type="number" min="0.01" step="0.01" class="field" [(ngModel)]="form.cantidad" />
+          </div>
+          <div>
+            <label class="label" for="sol-fecha">Fecha deseada</label>
+            <input id="sol-fecha" type="date" class="field" [(ngModel)]="form.fecha_deseada" />
+          </div>
+          <div>
+            <label class="label" for="sol-ubicacion">Ubicación</label>
+            <input id="sol-ubicacion" class="field" maxlength="160" [(ngModel)]="form.ubicacion"
+                   placeholder="Ayacucho, Lima..." />
+          </div>
+        </div>
+      </div>
+
+      <div class="sticky bottom-0 flex items-center justify-end gap-2 border-t border-line bg-white px-5 py-4 sm:px-6">
+        <button type="button" class="btn-ghost" (click)="closeForm()">Cancelar</button>
+        <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveCreate()">
+          {{ saving() ? 'Guardando...' : 'Registrar solicitud' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selected(); as row) {
+  <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+       (click)="closeDetail()" role="presentation">
+    <section class="drawer-panel flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+             aria-label="Detalle de solicitud" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+        <div>
+          <p class="code">{{ ticketCode(row) }}</p>
+          <h2 class="mt-1 text-lg font-semibold text-aicNavy">{{ row.titulo }}</h2>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <app-chip [label]="stateLabel(row.estado)" [tone]="statusTone(row.estado)" />
+            <span class="hint">{{ clientLabel(row) }}</span>
+          </div>
+        </div>
+        <button type="button" class="drawer-close" aria-label="Cerrar detalle" (click)="closeDetail()">
+          <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-5 px-5 py-5 sm:px-6">
+        <section class="panel p-4">
+          <h3 class="panel-title">Pedido</h3>
+          <p class="mt-2 text-sm text-slate-600 whitespace-pre-line">{{ row.descripcion }}</p>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <p class="hint"><strong>Línea:</strong> {{ typeLabel(row.tipo) }}</p>
+            <p class="hint"><strong>Unidad:</strong> {{ unitLabel(row.unidad) }}</p>
+            <p class="hint"><strong>Cantidad:</strong> {{ row.cantidad }}</p>
+            <p class="hint"><strong>Ubicación:</strong> {{ row.ubicacion || '—' }}</p>
+            <p class="hint"><strong>Fecha deseada:</strong> {{ dateLabel(row.fecha_deseada) }}</p>
+            <p class="hint"><strong>Origen:</strong> {{ row.origen === 'CLIENTE' ? 'App del cliente' : 'Capturado en el panel' }}</p>
+          </div>
+        </section>
+
+        @if ((canUpload() && isFileEditable(row)) || files().length > 0) {
+          <section class="panel p-4">
+            <h3 class="panel-title">Archivos de la propuesta</h3>
+            <p class="hint mt-1">
+              Gerencia e Ingeniería cargan el archivo aquí. Gerencia aprueba y publica solo los archivos listados.
+            </p>
+            @if (files().length === 0) {
+              <p class="mt-3 text-sm text-slate-500">Aún no hay archivos cargados.</p>
+            } @else {
+              <div class="mt-3 space-y-2">
+                @for (archivo of files(); track archivo.id) {
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
+                    <button type="button" class="flex min-w-0 items-center gap-2 text-left" (click)="openFile(archivo)">
+                      <mat-icon class="!h-5 !w-5 !text-xl text-aicTealDeep">description</mat-icon>
+                      <span class="min-w-0">
+                        <span class="block truncate text-sm font-medium text-aicNavy">{{ archivo.nombre }}</span>
+                        <span class="hint block">{{ fileSize(archivo.tamano) }} · {{ archivo.bucket }}</span>
+                      </span>
+                    </button>
+                    @if (canUpload() && isFileEditable(row)) {
+                      <button type="button" class="icon-btn" aria-label="Eliminar archivo"
+                              [disabled]="saving()" (click)="removeFile(archivo)">
+                        <mat-icon class="!h-5 !w-5 !text-xl">delete_outline</mat-icon>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+            @if (canUpload() && isFileEditable(row)) {
+              <div class="mt-4">
+                <label class="label" for="archivo-solicitud">Subir archivo de la propuesta</label>
+                <input id="archivo-solicitud" type="file" class="field"
+                       accept=".pdf,.ifc,.rvt,.dwg,.zip,.png,.jpg,.jpeg"
+                       [disabled]="uploading()" (change)="uploadFile($event)" />
+                <p class="hint mt-1">PDF, IFC, RVT, DWG, ZIP o imagen. El archivo queda privado hasta la publicación.</p>
+              </div>
+            }
+          </section>
+        }
+
+        @if (canPrice() && isPricable(row)) {
+          <section class="panel p-4">
+            <h3 class="panel-title">Registro de precio</h3>
+            <p class="hint mt-1">Ingeniería puede preciar la solicitud asignada. Gerencia puede reasignar y ajustar.</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="precio-sol">Precio unitario (sin IGV)</label>
+                <input id="precio-sol" type="number" min="0.01" step="0.01" class="field"
+                       [(ngModel)]="priceForm.precio" />
+              </div>
+              <div>
+                <label class="label" for="ingeniero-sol">Ingeniero responsable</label>
+                @if (isGerente()) {
+                  <select id="ingeniero-sol" class="field" [(ngModel)]="priceForm.ingeniero_id">
+                    <option [ngValue]="null">Sin asignar</option>
+                    @for (person of engineers(); track person.id) {
+                      <option [ngValue]="person.id">{{ person.full_name || person.id }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input id="ingeniero-sol" class="field" [value]="row.ingeniero?.full_name || 'Se asignará automáticamente'" disabled />
+                }
+              </div>
+            </div>
+            <div class="mt-4">
+              <label class="label" for="obs-sol">Observación del precio</label>
+              <textarea id="obs-sol" rows="2" maxlength="500" class="field" [(ngModel)]="priceForm.observacion"
+                        placeholder="Supuestos, alcance excluido, metrado usado."></textarea>
+            </div>
+            <div class="mt-4 flex justify-end">
+              <button type="button" class="btn-primary" [disabled]="saving()" (click)="savePrice()">
+                {{ saving() ? 'Guardando...' : 'Guardar precio' }}
+              </button>
+            </div>
+          </section>
+        }
+
+        @if (isGerente() && row.estado === 'COTIZADA') {
+          <section class="panel p-4">
+            <h3 class="panel-title">Aprobación de Gerencia</h3>
+            <p class="hint mt-1">Gerencia solo puede aprobar si ya hay archivos cargados. Luego publica la cotización para que el cliente la revise en su app.</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="precio-final">Precio final por unidad (sin IGV)</label>
+                <input id="precio-final" type="number" min="0.01" step="0.01" class="field"
+                       [ngModel]="finalPrice()" (ngModelChange)="finalPrice.set($event)" />
+              </div>
+              <div class="panel flex items-end p-3">
+                <div>
+                  <p class="text-xs text-slate-500">Total con IGV 18%</p>
+                  <p class="figure text-xl">{{ money(finalPrice() * row.cantidad * 1.18) }}</p>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" class="btn-ghost" [disabled]="saving()" (click)="reject()">Rechazar</button>
+              <button type="button" class="btn-primary" [disabled]="saving()" (click)="approvePrice()">
+                Aprobar y generar cotización
+              </button>
+            </div>
+            <div class="mt-3">
+              <label class="label" for="motivo-rechazo">Motivo de rechazo</label>
+              <input id="motivo-rechazo" class="field" maxlength="300"
+                     [ngModel]="rejectReason()" (ngModelChange)="rejectReason.set($event)"
+                     placeholder="Se usa solo si rechazas la solicitud." />
+            </div>
+          </section>
+        }
+
+        @if (row.estado === 'APROBADA' && row.cotizacion_id) {
+          <section class="panel p-4">
+            <h3 class="panel-title">Cotización aprobada por Gerencia</h3>
+            <p class="hint mt-1">Precio aprobado: {{ money(row.precio_aprobado) }} sin IGV. Se publicarán {{ files().length }} archivo(s) al cliente.</p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button type="button" class="btn-ghost" (click)="openQuotation(row.cotizacion_id)">
+                <mat-icon class="!h-5 !w-5 !text-xl">request_quote</mat-icon>
+                Abrir cotización
+              </button>
+            </div>
+            @if (canPublish()) {
+              <div class="mt-4">
+                <label class="label" for="mensaje-publicacion">Mensaje para el cliente (opcional)</label>
+                <textarea id="mensaje-publicacion" rows="2" maxlength="500" class="field"
+                          [(ngModel)]="publishMessage"
+                          placeholder="Alcance, vigencia de la oferta y condiciones de entrega."></textarea>
+              </div>
+              <div class="mt-3 flex justify-end">
+                <button type="button" class="btn-primary" [disabled]="saving()" (click)="publish()">
+                  {{ saving() ? 'Publicando...' : 'Publicar para el cliente' }}
+                </button>
+              </div>
+            }
+          </section>
+        }
+
+        @if (row.estado === 'PUBLICADA') {
+          <section class="panel p-4">
+            <h3 class="panel-title">Esperando respuesta del cliente</h3>
+            <p class="hint mt-1">La cotización ya fue publicada en la app del cliente. Simula aquí la respuesta que llega desde esa app.</p>
+            <div class="mt-4">
+              <label class="label" for="respuesta-cliente">Motivo si rechaza (mínimo 5 caracteres)</label>
+              <textarea id="respuesta-cliente" rows="2" maxlength="300" class="field"
+                        [(ngModel)]="clientResponseReason"
+                        placeholder="Por ejemplo: el alcance no considera la coordinación eléctrica."></textarea>
+            </div>
+            <div class="mt-3 flex flex-wrap justify-end gap-2">
+              <button type="button" class="btn-ghost" [disabled]="saving()" (click)="respondClient(false)">
+                Rechazar como cliente
+              </button>
+              <button type="button" class="btn-primary" [disabled]="saving()" (click)="respondClient(true)">
+                Aceptar como cliente
+              </button>
+            </div>
+          </section>
+        }
+
+        @if (row.estado === 'ACEPTADA') {
+          <section class="panel p-4">
+            <h3 class="panel-title">Cotización aceptada por el cliente</h3>
+            @if (row.contrato_id) {
+              <p class="mt-2 text-sm text-emerald-800">
+                El contrato ya fue generado desde esta solicitud.
+              </p>
+              <button type="button" class="btn-primary mt-3" (click)="openContract(row.contrato_id)">
+                <mat-icon class="!h-5 !w-5 !text-xl">description</mat-icon>
+                Ver contrato
+              </button>
+            } @else {
+              <p class="mt-2 text-sm text-slate-600">
+                Gerencia puede generar el contrato desde aquí o desde la cotización. Se conservará la procedencia de la solicitud.
+              </p>
+              <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label class="label" for="ss-contrato">N° de contrato</label>
+                  <input id="ss-contrato" class="field font-mono" maxlength="30"
+                         [ngModel]="contractNumber()" (ngModelChange)="contractNumber.set($event)" />
+                </div>
+                <div>
+                  <label class="label" for="ss-coordinador">Coordinador (opcional)</label>
+                  <input id="ss-coordinador" class="field" maxlength="120"
+                         [ngModel]="coordinatorName()" (ngModelChange)="coordinatorName.set($event)" />
+                </div>
+                <div>
+                  <label class="label" for="ss-coordinador-tel">Teléfono (opcional)</label>
+                  <input id="ss-coordinador-tel" class="field" maxlength="15"
+                         [ngModel]="coordinatorPhone()" (ngModelChange)="coordinatorPhone.set($event)" />
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button type="button" class="btn-primary" [disabled]="saving() || !isGerente()" (click)="generateContract(row)">
+                  <mat-icon class="!h-5 !w-5 !text-xl">check_circle</mat-icon>
+                  Generar contrato
+                </button>
+                @if (row.cotizacion_id) {
+                  <button type="button" class="btn-ghost" (click)="openQuotation(row.cotizacion_id)">
+                    <mat-icon class="!h-5 !w-5 !text-xl">approval</mat-icon>
+                    Ver cotización
+                  </button>
+                }
+              </div>
+              @if (!isGerente()) {
+                <p class="hint mt-2">Solo Gerencia puede generar el contrato.</p>
+              }
+            }
+          </section>
+        }
+
+        @if (row.estado === 'RECHAZADA') {
+          <section class="panel p-4">
+            <h3 class="panel-title">
+              {{ row.cliente_acepta === false ? 'Cotización rechazada por el cliente' : 'Solicitud rechazada por Gerencia' }}
+            </h3>
+            <p class="mt-2 text-sm text-slate-600">{{ row.motivo_rechazo }}</p>
+          </section>
+        }
+      </div>
+    </section>
+  </div>
+}

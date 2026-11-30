@@ -1,0 +1,193 @@
+<mat-sidenav-container class="h-screen !bg-paper">
+  <mat-sidenav
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="isMobile() ? menuOpen() : true"
+    (closedStart)="menuOpen.set(false)"
+    class="!w-[248px] !rounded-none !border-0 !bg-aicNavy">
+
+    <div class="relative flex h-full flex-col">
+      <div class="nav-texture grid-paper" aria-hidden="true"></div>
+
+      <div class="relative flex justify-center px-5 pb-6 pt-7">
+        <app-brand-logo variant="light" imgClass="h-32 w-auto" />
+      </div>
+
+      <nav class="nav-scroll relative min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Principal">
+        <p class="nav-group">Operación y Clientes</p>
+        <a routerLink="/dashboard" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+          <mat-icon>space_dashboard</mat-icon>Resumen
+        </a>
+        @if (canSeeQuotes()) {
+          <a routerLink="/cotizaciones" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>request_quote</mat-icon>Cotizaciones
+          </a>
+        }
+        @if (canSeeServiceRequests()) {
+          <a routerLink="/solicitudes" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>support_agent</mat-icon>Solicitudes de servicio
+          </a>
+        }
+        @if (canSeeApprovals()) {
+          <a routerLink="/por-aprobar" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>approval</mat-icon>Por aprobar
+          </a>
+        }
+        @if (canSeeClients()) {
+          <a routerLink="/clientes" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>groups</mat-icon>Clientes
+          </a>
+        }
+        @if (canSeeContracts()) {
+          <a routerLink="/contratos" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>description</mat-icon>Contratos
+          </a>
+        }
+        @if (canSeeServicios()) {
+          <a routerLink="/servicios" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>design_services</mat-icon>Catálogo de servicios
+          </a>
+        }
+
+        <p class="nav-group">Líneas de trabajo</p>
+        @if (canSeeProjects()) {
+          <a routerLink="/proyectos" [queryParams]="{ linea: 'consultoria' }" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>architecture</mat-icon>Consultoría BIM
+          </a>
+        }
+        @if (canSeeObras()) {
+          <a routerLink="/obras" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>construction</mat-icon>Obras civiles
+          </a>
+        }
+
+        <p class="nav-group">Recursos y soporte</p>
+        @if (canSeeLogistica()) {
+          <a routerLink="/logistica" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>inventory_2</mat-icon>Logística y almacén
+          </a>
+        }
+        @if (canSeeMaquinaria()) {
+          <a routerLink="/maquinaria" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>precision_manufacturing</mat-icon>Maquinaria y equipos
+          </a>
+        }
+        @if (canSeePersonal()) {
+          <a routerLink="/personal" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>badge</mat-icon>Personal y tareas
+          </a>
+        }
+        @if (canSeeFinanzas()) {
+          <a routerLink="/finanzas" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>account_balance_wallet</mat-icon>Finanzas y facturación
+          </a>
+        }
+
+        <p class="nav-group">Sistema</p>
+        @if (canSeeReports()) {
+          <a routerLink="/reportes" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>summarize</mat-icon>Reportes
+          </a>
+        }
+        @if (canSeeSettings()) {
+          <a routerLink="/configuracion" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+            <mat-icon>tune</mat-icon>Configuración
+          </a>
+        }
+        <a routerLink="/modulos" routerLinkActive="is-active" class="nav-link" (click)="closeOnMobile()">
+          <mat-icon>widgets</mat-icon>Estado de módulos
+        </a>
+      </nav>
+
+      <!-- Cajetín: el recuadro de datos que llevan los planos -->
+      <div class="titleblock relative">
+        <p class="tb-name">{{ company.legalName }}</p>
+        <p class="tb-sub">Ingeniería y obras civiles</p>
+        <p class="tb-ruc">RUC {{ company.ruc }}</p>
+      </div>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="!bg-paper" #content>
+    <header class="topbar">
+      @if (isMobile()) {
+        <button type="button" class="icon-btn" (click)="menuOpen.set(true)" aria-label="Abrir menú">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <p class="truncate text-sm text-slate-500">
+        Sistema <span class="mx-1.5 text-slate-300">/</span>
+        <span class="font-medium text-aicNavy">{{ pageTitle() }}</span>
+      </p>
+
+      <span class="flex-1"></span>
+
+      <span class="sync-pill" [attr.data-tone]="syncState().tone" [attr.title]="syncState().detail">
+        <mat-icon>{{ syncState().icon }}</mat-icon>
+        <span class="hidden sm:inline">{{ syncState().label }}</span>
+      </span>
+
+      @if (canSeeNotificaciones()) {
+        <a routerLink="/notificaciones" class="icon-btn relative" aria-label="Notificaciones" title="Notificaciones">
+          <mat-icon>notifications</mat-icon>
+          @if (unread() > 0) {
+            <span class="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+              {{ unread() > 99 ? '99+' : unread() }}
+            </span>
+          }
+        </a>
+      }
+
+      <button type="button" class="user-btn" [matMenuTriggerFor]="userMenu" aria-label="Menú de usuario">
+        <span class="avatar">{{ initials(auth.currentStaff()?.full_name) }}</span>
+        <span class="hidden text-left sm:block">
+          <span class="block text-[13px] font-medium leading-tight text-ink">{{ auth.currentStaff()?.full_name }}</span>
+          <span class="block text-xs leading-tight text-slate-500">{{ roleLabel() }}</span>
+        </span>
+        <mat-icon class="!h-5 !w-5 !text-xl text-slate-400">expand_more</mat-icon>
+      </button>
+      <mat-menu #userMenu="matMenu" xPosition="before">
+        <button mat-menu-item (click)="logout()">
+          <mat-icon>logout</mat-icon>
+          <span>Cerrar sesión</span>
+        </button>
+      </mat-menu>
+    </header>
+
+    @if (!connectivity.online()) {
+      <div class="offline-bar" role="status">
+        <mat-icon>cloud_off</mat-icon>
+        <p>
+          Sin conexión. Mostrando datos guardados{{ lastSyncLabel() ? ' del ' + lastSyncLabel() : '' }}.
+          Los cambios se guardan en este equipo y se sincronizarán al volver la conexión.
+          @if (queue.pending() > 0) {
+            <strong>{{ queue.pending() }} pendiente(s).</strong>
+          }
+        </p>
+      </div>
+    } @else if (queue.syncing()) {
+      <div class="sync-bar" role="status">
+        <mat-icon>cloud_sync</mat-icon>
+        <p>Sincronizando {{ queue.pending() }} cambio(s) pendiente(s)…</p>
+      </div>
+    } @else if (queue.pending() > 0) {
+      <div class="sync-bar" role="status">
+        <mat-icon>cloud_upload</mat-icon>
+        <p>{{ queue.pending() }} cambio(s) pendiente(s) de sincronizar.</p>
+      </div>
+    }
+
+    @if (queue.lastError()) {
+      <div class="sync-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <p>{{ queue.lastError() }}</p>
+        <button type="button" class="sync-dismiss" (click)="queue.dismissError()" aria-label="Cerrar aviso">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    }
+
+    <main class="w-full px-4 py-7 sm:px-5 lg:px-6 2xl:px-8">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

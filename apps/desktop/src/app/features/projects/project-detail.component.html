@@ -1,0 +1,1241 @@
+<div class="space-y-5">
+  @if (isLoading()) {
+    <div class="space-y-4">
+      <div class="skeleton h-28 !rounded-2xl"></div>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton h-24 !rounded-2xl"></div> }
+      </div>
+      <div class="skeleton h-80 !rounded-2xl"></div>
+    </div>
+  } @else if (loadingError()) {
+    <section class="panel px-6 py-14 text-center">
+      <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-700">
+        <mat-icon class="!h-7 !w-7 !text-3xl">error_outline</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">{{ loadingError() }}</p>
+      <a routerLink="/proyectos" class="btn-ghost btn-sm mt-4">Volver a proyectos</a>
+    </section>
+  } @else if (project(); as p) {
+    <div class="rise flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 items-start gap-3">
+        <a routerLink="/proyectos" class="icon-btn mt-0.5 shrink-0" aria-label="Volver a proyectos">
+          <mat-icon>arrow_back</mat-icon>
+        </a>
+        <div class="min-w-0">
+          <p class="code">{{ p.project_code }}</p>
+          <h1 class="mt-0.5 text-2xl font-semibold leading-tight text-aicNavy">{{ p.title }}</h1>
+          <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            <mat-icon class="!h-4 !w-4 !text-base text-slate-400">business</mat-icon>
+            {{ clientName() }}
+            @if (p.contract_number || p.contract?.contract_number; as contractNumber) {
+              <span class="text-slate-300">/</span>
+              <span class="code !text-xs !text-ink">CTR {{ contractNumber }}</span>
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <app-chip [tone]="p.tipo === 'OBRA' ? 'teal' : 'navy'" [label]="tipoLabel()" />
+        <app-chip [tone]="projectTone()" [label]="projectEstadoLabel()" />
+        <app-chip tone="ok" [label]="money(montoContratado()) + ' ' + monedaOperacion()" />
+        <button type="button" class="btn-ghost btn-sm" (click)="openQuickEdit()">
+          <mat-icon class="!h-4 !w-4 !text-base">edit</mat-icon>
+          Estado y avance
+        </button>
+      </div>
+    </div>
+
+    @if (p.tipo === 'OBRA' || p.service_line === 'obra') {
+      <div class="rise flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-teal-900" role="status">
+        <div class="flex items-center gap-2 text-sm">
+          <mat-icon class="!h-5 !w-5 !text-xl text-aicTeal">construction</mat-icon>
+          <span>
+            <strong>Proyecto clasificado como Obra Civil:</strong> Los presupuestos APU, metrados, partes diarios, valorizaciones y SSOMA se gestionan en su ficha de obra.
+          </span>
+        </div>
+        <a [routerLink]="['/obras', p.id]" class="btn-primary btn-sm shrink-0">
+          <mat-icon class="!h-4 !w-4 !text-base">launch</mat-icon>
+          Ir a Ficha de Obra
+        </a>
+      </div>
+    }
+
+    @if (dataWarning()) {
+      <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+        {{ dataWarning() }}
+      </p>
+    }
+
+    <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-7" style="--i: 1">
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Monto contratado</p>
+        <p class="figure mt-1 text-2xl">{{ money(montoContratado()) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">Contrato {{ p.contract?.contract_number || p.contract_number || '—' }}</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Precio referencial</p>
+        <p class="figure mt-1 text-2xl">{{ money(detalleComercial().precioUnitario) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">Por {{ detalleComercial().unidad }} · {{ precioReferencia()?.codigo || 'Sin catálogo' }}</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Horas presupuestadas</p>
+        <p class="figure mt-1 text-2xl">{{ number(presupuestoHoras()) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">Suma de entregables</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Horas reales</p>
+        <p class="figure mt-1 text-2xl">{{ number(totalHoras()) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">{{ hours().length }} registro(s)</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Costo real</p>
+        <p class="figure mt-1 text-2xl">{{ money(totalCosto()) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">Centro de costo #{{ p.centro_costo_id || p.id }}</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Entregables</p>
+        <p class="figure mt-1 text-2xl">{{ deliverables().length }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">{{ pendingRevisions() }} en revisión</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Tareas abiertas</p>
+        <p class="figure mt-1 text-2xl">{{ taskCounts().PENDIENTE + taskCounts().EN_PROCESO }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">{{ openIncidents() }} incidencia(s) abierta(s)</p>
+      </div>
+    </section>
+
+    <nav class="rise flex gap-1 overflow-x-auto border-b border-line" style="--i: 2" aria-label="Secciones del proyecto">
+      @for (tab of tabs; track tab.key) {
+        <button type="button"
+                class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+                [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+                [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+                (click)="setTab(tab.key)">
+          <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+          {{ tab.label }}
+          @if (tab.key === 'entregables' && pendingRevisions() > 0) {
+            <span class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{{ pendingRevisions() }}</span>
+          }
+        </button>
+      }
+    </nav>
+
+    @switch (activeTab()) {
+      @case ('resumen') {
+        <section class="rise grid gap-4 xl:grid-cols-[1.55fr_1fr]" style="--i: 3">
+          <div class="space-y-4">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Datos generales</h2>
+                  <p class="text-xs text-slate-500">Ubicación, responsable y fechas del proyecto.</p>
+                </div>
+                @if (permission.canEdit()) {
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'summary'" (click)="saveSummary()">
+                    {{ busy() === 'summary' ? 'Guardando...' : 'Guardar' }}
+                  </button>
+                }
+              </div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="project-type">Tipo de proyecto</label>
+                  <select id="project-type" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.tipo">
+                    @for (tipo of tiposProyecto; track tipo) {
+                      <option [value]="tipo">{{ tipo === 'CONSULTORIA' ? 'Consultoría BIM' : tipo === 'OBRA' ? 'Obra civil' : 'Mixto' }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="project-state">Estado</label>
+                  <select id="project-state" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.estado">
+                    @for (estado of estadosProyecto; track estado) {
+                      <option [value]="estado">{{ labels.estadoProyecto[estado] }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="project-location">Ubicación</label>
+                  <input id="project-location" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.ubicacion"
+                         placeholder="Distrito, provincia, departamento" />
+                </div>
+                <div>
+                  <label class="label" for="project-ubigeo">Ubigeo</label>
+                  <input id="project-ubigeo" class="field font-mono" maxlength="6" inputmode="numeric"
+                         [disabled]="!permission.canEdit()" [(ngModel)]="summary.ubigeo" placeholder="150101" />
+                </div>
+                <div>
+                  <label class="label" for="project-responsible">Responsable</label>
+                  <select id="project-responsible" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.responsable_id">
+                    <option value="">Sin responsable</option>
+                    @for (person of staff(); track person.id) {
+                      <option [value]="person.id">{{ person.full_name }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="project-start">Fecha de inicio</label>
+                  <input id="project-start" type="date" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.fecha_inicio" />
+                </div>
+                <div>
+                  <label class="label" for="project-end">Fecha de fin</label>
+                  <input id="project-end" type="date" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.fecha_fin" />
+                </div>
+                <div>
+                  <label class="label" for="project-lat">Latitud</label>
+                  <input id="project-lat" type="number" step="0.0000001" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.latitud" />
+                </div>
+                <div>
+                  <label class="label" for="project-lng">Longitud</label>
+                  <input id="project-lng" type="number" step="0.0000001" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.longitud" />
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Miembros del proyecto</h2>
+                  <p class="text-xs text-slate-500">Solo los miembros pueden ver la ficha. Gerencia y Administración están exentas.</p>
+                </div>
+                <span class="chip chip-navy">{{ visibleMembers().length }} miembro(s)</span>
+              </div>
+
+              @if (permission.canEdit()) {
+                <div class="flex flex-wrap items-end gap-2 border-y border-line bg-slate-50/60 px-5 py-3">
+                  <div class="min-w-[180px] flex-1">
+                    <label class="label" for="member-person">Agregar miembro</label>
+                    <select id="member-person" class="field" [(ngModel)]="memberUserId">
+                      <option value="">Selecciona una persona</option>
+                      @for (person of availableStaff(); track person.id) {
+                        <option [value]="person.id">{{ person.full_name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="w-40">
+                    <label class="label" for="member-role">Rol</label>
+                    <select id="member-role" class="field" [(ngModel)]="memberRole">
+                      @for (rol of rolesProyecto; track rol) { <option [value]="rol">{{ rol }}</option> }
+                    </select>
+                  </div>
+                  <button type="button" class="btn-primary btn-sm" [disabled]="!memberUserId || busy() === 'member'" (click)="addMember()">Agregar</button>
+                </div>
+              }
+
+              <div class="divide-y divide-line">
+                @for (member of visibleMembers(); track member.id) {
+                  <div class="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-aicNavySoft text-xs font-semibold text-aicNavy">
+                      {{ initials(member.staff?.full_name) }}
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm font-medium text-ink">{{ member.staff?.full_name || 'Personal sin perfil' }}</p>
+                      <p class="truncate text-xs text-slate-500">{{ member.staff?.email || member.usuario_id }}</p>
+                    </div>
+                    <select class="field !h-8 !w-36" [ngModel]="member.rol_proyecto" [disabled]="!permission.canEdit() || busy() === 'member-' + member.id"
+                            (ngModelChange)="changeMemberRole(member, $event)" aria-label="Rol en el proyecto">
+                      @for (rol of rolesProyecto; track rol) { <option [value]="rol">{{ rol }}</option> }
+                    </select>
+                    <label class="flex items-center gap-1.5 text-xs text-slate-500">
+                      S/ h
+                      <input type="number" min="0" step="0.01" class="field !h-8 !w-24 text-right"
+                             [value]="member.staff?.tarifa_hora ?? 0"
+                             [disabled]="!permission.canEdit() || busy() === 'tarifa-' + member.id"
+                             (change)="saveTarifa(member, $any($event.target).value)" aria-label="Tarifa por hora" />
+                    </label>
+                    @if (permission.canEdit()) {
+                      <button type="button" class="icon-btn !h-8 !w-8 text-slate-400 hover:text-red-700"
+                              [disabled]="busy() === 'member-' + member.id" (click)="removeMember(member)" aria-label="Retirar miembro">
+                        <mat-icon class="!h-4 !w-4 !text-base">person_remove</mat-icon>
+                      </button>
+                    }
+                  </div>
+                } @empty {
+                  <p class="px-5 py-8 text-center text-sm text-slate-500">Todavía no hay miembros asignados.</p>
+                }
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Incidencias BIM</h2>
+                  <p class="text-xs text-slate-500">Interferencias y hallazgos del modelo coordinado.</p>
+                </div>
+                @if (permission.canEdit()) {
+                  <button type="button" class="btn-ghost btn-sm" (click)="openIncidentForm()">
+                    <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                    Nueva
+                  </button>
+                }
+              </div>
+
+              @if (showIncidentForm()) {
+                <div class="border-y border-line bg-slate-50/60 px-5 py-4">
+                  <div class="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+                    <div>
+                      <label class="label" for="incident-specialty">Especialidad</label>
+                      <select id="incident-specialty" class="field" [(ngModel)]="incidentForm.especialidad">
+                        @for (specialty of especialidades; track specialty) {
+                          <option [value]="specialty">{{ labels.especialidad[specialty] }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="label" for="incident-description">Descripción</label>
+                      <input id="incident-description" class="field" [(ngModel)]="incidentForm.descripcion" placeholder="Ej. Ducto cruza viga en eje B-4" />
+                    </div>
+                    <div class="flex gap-2">
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'incident'" (click)="createIncident()">Registrar</button>
+                      <button type="button" class="btn-ghost btn-sm" (click)="showIncidentForm.set(false)">Cancelar</button>
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <div class="divide-y divide-line">
+                @for (incident of incidents(); track incident.id) {
+                  <div class="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <span class="code shrink-0">INC-{{ incident.numero }}</span>
+                    <app-chip [tone]="incidentTone(incident.estado)" [label]="labels.incidencia[incident.estado]" />
+                    <p class="min-w-[160px] flex-1 text-sm text-ink">{{ incident.descripcion }}</p>
+                    <span class="text-xs text-slate-500">{{ labels.especialidad[incident.especialidad] }}</span>
+                    @if (permission.canEdit()) {
+                      <select class="field !h-8 !w-32" [ngModel]="incident.estado" [disabled]="busy() === 'incident-' + incident.id"
+                              (ngModelChange)="updateIncidentStatus(incident, $event)" aria-label="Estado de la incidencia">
+                        @for (estado of incidenciasEstados; track estado) {
+                          <option [value]="estado">{{ labels.incidencia[estado] }}</option>
+                        }
+                      </select>
+                    }
+                  </div>
+                } @empty {
+                  <p class="px-5 py-8 text-center text-sm text-slate-500">Sin incidencias registradas.</p>
+                }
+              </div>
+            </section>
+          </div>
+
+          <aside class="space-y-4">
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="panel-title">Estado del proyecto</h2>
+                <app-chip [tone]="projectTone()" [label]="projectEstadoLabel()" />
+              </div>
+              <div class="mt-5 flex items-center gap-4">
+                <div class="progress-ring" [style.background]="'conic-gradient(#1B9DA9 ' + progressPct() + '%, #E9EEF5 0)'">
+                  <span>{{ progressPct() }}%</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-aicNavy">Avance general</p>
+                  <p class="text-xs text-slate-500">Se edita desde «Estado y avance».</p>
+                  <button type="button" class="btn-ghost btn-sm mt-2" (click)="openQuickEdit()">Actualizar avance</button>
+                </div>
+              </div>
+              <dl class="mt-5 space-y-2.5 text-sm">
+                <div class="flex justify-between gap-3">
+                  <dt class="text-slate-500">Entrega contractual</dt>
+                  <dd class="font-medium text-ink">{{ p.delivery_date || 'Por definir' }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-slate-500">Inicio</dt>
+                  <dd class="font-medium text-ink">{{ dateLabel(p.fecha_inicio) }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-slate-500">Fin</dt>
+                  <dd class="font-medium text-ink">{{ dateLabel(p.fecha_fin) }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-slate-500">Coordinador</dt>
+                  <dd class="text-right font-medium text-ink">{{ p.coordinator_name || 'Sin asignar' }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-slate-500">Contrato</dt>
+                  <dd class="text-right font-medium text-ink">{{ p.contract_number || p.contract?.contract_number || 'Por asignar' }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="panel p-5">
+              <h2 class="panel-title">Ruta crítica</h2>
+              <div class="mt-4 space-y-3">
+                <div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-500">Horas consumidas</span>
+                    <span class="font-medium tabular-nums text-aicNavy">{{ pctOf(totalHoras(), presupuestoHoras()) }}%</span>
+                  </div>
+                  <div class="progress mt-1.5"><span [style.width.%]="pctOf(totalHoras(), presupuestoHoras())"></span></div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-500">Tareas completadas</span>
+                    <span class="font-medium tabular-nums text-aicNavy">{{ tasks().length ? pctOf(taskCounts().HECHA, tasks().length) : 0 }}%</span>
+                  </div>
+                  <div class="progress mt-1.5"><span [style.width.%]="tasks().length ? pctOf(taskCounts().HECHA, tasks().length) : 0"></span></div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-500">Entregables publicados</span>
+                    <span class="font-medium tabular-nums text-aicNavy">{{ publishedCount() }}/{{ deliverables().length }}</span>
+                  </div>
+                  <div class="progress mt-1.5"><span [style.width.%]="pctOf(publishedCount(), deliverables().length)"></span></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="panel-title">Cierre del proyecto</h2>
+                @if (cierres().length > 0) { <span class="chip chip-ok">Cerrado</span> }
+              </div>
+              @if (cierres().length > 0) {
+                <div class="mt-3 space-y-2">
+                  @for (cierre of cierres(); track cierre.id) {
+                    <div class="rounded-lg border border-line px-3 py-2 text-sm">
+                      <p class="font-medium text-aicNavy">{{ cierre.tipo === 'OBRA' ? 'Cierre de obra' : 'Cierre de proyecto' }}</p>
+                      <p class="text-xs text-slate-500">{{ dateLabel(cierre.cerrado_en) }}</p>
+                      @if (cierre.observacion) { <p class="mt-1 text-xs text-slate-600">{{ cierre.observacion }}</p> }
+                    </div>
+                  }
+                </div>
+              } @else if (p.estado === 'CERRADO' || p.status === 'Completado') {
+                <p class="mt-3 text-sm text-slate-500">El proyecto figura como cerrado.</p>
+              } @else if (showCierreForm()) {
+                <p class="mt-3 text-sm text-slate-600">Se congelará la rentabilidad, se liberarán recursos y el proyecto pasará a estado cerrado.</p>
+                <label class="label mt-3" for="cierre-obs">Observación (opcional)</label>
+                <textarea id="cierre-obs" rows="2" class="field" [(ngModel)]="cierreObservacion"></textarea>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'cierre'" (click)="confirmCerrarProyecto()">
+                    {{ busy() === 'cierre' ? 'Cerrando...' : 'Confirmar cierre' }}
+                  </button>
+                  <button type="button" class="btn-ghost btn-sm" (click)="showCierreForm.set(false)">Cancelar</button>
+                </div>
+              } @else {
+                <p class="mt-3 text-sm text-slate-500">Al cerrar se calcula la rentabilidad final y se bloquea la edición.</p>
+                @if (canClose()) {
+                  <button type="button" class="btn-ghost btn-sm mt-3" (click)="showCierreForm.set(true)">Cerrar proyecto</button>
+                }
+              }
+            </section>
+
+            <section class="panel p-5">
+              <h2 class="panel-title">Accesos rápidos</h2>
+              <div class="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" class="btn-ghost btn-sm justify-start" (click)="setTab('comercial')">
+                  <mat-icon class="!h-4 !w-4 !text-base">receipt_long</mat-icon>Comercial
+                </button>
+                <button type="button" class="btn-ghost btn-sm justify-start" (click)="setTab('entregables')">
+                  <mat-icon class="!h-4 !w-4 !text-base">folder_copy</mat-icon>Entregables
+                </button>
+                <button type="button" class="btn-ghost btn-sm justify-start" (click)="setTab('tareas')">
+                  <mat-icon class="!h-4 !w-4 !text-base">task_alt</mat-icon>Tareas
+                </button>
+                <button type="button" class="btn-ghost btn-sm justify-start" (click)="setTab('horas')">
+                  <mat-icon class="!h-4 !w-4 !text-base">schedule</mat-icon>Horas
+                </button>
+                <button type="button" class="btn-ghost btn-sm justify-start" (click)="setTab('costos')">
+                  <mat-icon class="!h-4 !w-4 !text-base">payments</mat-icon>Costos
+                </button>
+              </div>
+            </section>
+          </aside>
+        </section>
+      }
+
+      @case ('comercial') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-aicNavy">Información comercial y precios</h2>
+              <p class="text-sm text-slate-500">Cotización de origen, contrato, precios referenciales de mercado Perú 2026 y detracción.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a [routerLink]="['/cotizaciones']" [queryParams]="quotation() ? { cotizacion: quotation()!.id } : {}"
+                 class="btn-ghost btn-sm">
+                <mat-icon class="!h-4 !w-4 !text-base">description</mat-icon>Cotización
+              </a>
+              <a [routerLink]="['/contratos']" [queryParams]="p.contract_id ? { contrato: p.contract_id } : {}"
+                 class="btn-ghost btn-sm">
+                <mat-icon class="!h-4 !w-4 !text-base">gavel</mat-icon>Contrato
+              </a>
+              <a [routerLink]="['/finanzas']" [queryParams]="{ tab: 'rentabilidad', proyecto: p.id }"
+                 class="btn-primary btn-sm">
+                <mat-icon class="!h-4 !w-4 !text-base">payments</mat-icon>Finanzas
+              </a>
+            </div>
+          </div>
+
+          <div class="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+            <section class="panel p-5">
+              <div class="panel-head !px-0 !pt-0">
+                <div>
+                  <h3 class="panel-title">Cotización y contrato</h3>
+                  <p class="text-xs text-slate-500">Origen comercial del proyecto.</p>
+                </div>
+                <app-chip [tone]="quotation()?.estado_comercial === 'ACEPTADA' ? 'ok' : 'warn'"
+                          [label]="quotation()?.estado_comercial || 'Sin estado comercial'" />
+              </div>
+              @if (quotation(); as q) {
+                <dl class="grid gap-3 sm:grid-cols-2">
+                  <div><dt class="text-xs text-slate-500">Cotización</dt><dd class="font-medium text-aicNavy">{{ q.id.slice(0, 8) }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Versión</dt><dd class="font-medium">v{{ q.version_comercial || 1 }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Servicio cotizado</dt><dd class="font-medium">{{ q.servicio_nombre || q.title }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Línea de negocio</dt><dd class="font-medium">{{ lineaLabel() }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Subtotal</dt><dd class="figure">{{ money(q.subtotal || 0) }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">IGV</dt><dd class="figure">{{ money(q.igv || 0) }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Total</dt><dd class="figure text-lg text-aicTealDeep">{{ money(q.total || 0) }}</dd></div>
+                  <div>
+                    <dt class="text-xs text-slate-500">Contrato</dt>
+                    <dd class="font-medium">
+                      @if (p.contract_id || p.contract?.id || q.contract_id) {
+                        <a [routerLink]="['/contratos']" [queryParams]="{ contrato: p.contract_id || p.contract?.id || q.contract_id }" class="text-aicTealDeep hover:underline">
+                          {{ p.contract?.contract_number || q.contract?.contract_number || 'Abrir contrato' }} ↗
+                        </a>
+                      } @else {
+                        {{ p.contract?.contract_number || q.contract?.contract_number || '—' }}
+                      }
+                    </dd>
+                  </div>
+                  <div><dt class="text-xs text-slate-500">Monto contratado</dt><dd class="figure">{{ money(montoContratado()) }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Firma</dt><dd class="font-medium">{{ dateLabel(p.contract?.signed_date || q.contract?.signed_date) }}</dd></div>
+                </dl>
+              } @else {
+                <p class="hint">Este proyecto aún no tiene una cotización vinculada al contrato. Los precios referenciales se muestran igualmente.</p>
+                <dl class="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <dt class="text-xs text-slate-500">Contrato</dt>
+                    <dd class="font-medium">
+                      @if (p.contract_id || p.contract?.id) {
+                        <a [routerLink]="['/contratos']" [queryParams]="{ contrato: p.contract_id || p.contract?.id }" class="text-aicTealDeep hover:underline">
+                          {{ p.contract?.contract_number || p.contract_number || 'Abrir contrato' }} ↗
+                        </a>
+                      } @else {
+                        {{ p.contract?.contract_number || p.contract_number || '—' }}
+                      }
+                    </dd>
+                  </div>
+                  <div><dt class="text-xs text-slate-500">Monto contratado</dt><dd class="figure">{{ money(montoContratado()) }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Modalidad</dt><dd class="font-medium">{{ p.contract?.modalidad || '—' }}</dd></div>
+                  <div><dt class="text-xs text-slate-500">Línea</dt><dd class="font-medium">{{ lineaLabel() }}</dd></div>
+                </dl>
+              }
+            </section>
+
+            <section class="panel p-5">
+              <div class="panel-head !px-0 !pt-0">
+                <div>
+                  <h3 class="panel-title">Precio de mercado · {{ mercado.config().label }}</h3>
+                  <p class="text-xs text-slate-500">{{ mercado.config().nota }}</p>
+                </div>
+                <span class="chip chip-teal">{{ precioReferencia()?.codigo || 'REFERENCIA' }}</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="table">
+                  <thead>
+                    <tr><th>Concepto</th><th class="text-right">Valor</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Precio unitario referencial</td><td class="text-right">{{ money(detalleComercial().precioUnitario) }} / {{ detalleComercial().unidad }}</td></tr>
+                    <tr><td>Rango de mercado</td><td class="text-right">S/ {{ detalleComercial().rango }}</td></tr>
+                    <tr><td>Metrado cotizado</td><td class="text-right">{{ number(detalleComercial().cantidad, 2) }} {{ detalleComercial().unidad }}</td></tr>
+                    <tr><td>Subtotal</td><td class="text-right">{{ money(detalleComercial().subtotal) }}</td></tr>
+                    <tr class="font-medium text-aicNavy"><td>Total con IGV</td><td class="text-right">{{ money(detalleComercial().total) }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p class="font-medium">Detracción · {{ detalleComercial().detraccionCodigo }}</p>
+                <p class="mt-1">{{ money(detalleComercial().detraccionMonto) }} ({{ (detalleComercial().detraccionPorcentaje * 100).toFixed(0) }}%). IGV 18% · UIT S/ 5,500 · SENCICO 0.2%.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+      }
+
+      @case ('entregables') {
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-aicNavy">Entregables y revisiones</h2>
+              <p class="text-sm text-slate-500">Cada revisión pasa por aprobación y solo la publicada llega al cliente.</p>
+            </div>
+            @if (permission.canEdit()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openDeliverableForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nuevo entregable
+              </button>
+            }
+          </div>
+
+          @if (showDeliverableForm()) {
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="panel-title">Nuevo entregable</h3>
+                <button type="button" class="icon-btn" (click)="showDeliverableForm.set(false)" aria-label="Cerrar">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div>
+                  <label class="label" for="deliverable-code">Código</label>
+                  <input id="deliverable-code" class="field" [(ngModel)]="deliverableForm.codigo" placeholder="ARQ-001" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="deliverable-name">Nombre</label>
+                  <input id="deliverable-name" class="field" [(ngModel)]="deliverableForm.nombre" placeholder="Modelo de arquitectura" />
+                </div>
+                <div>
+                  <label class="label" for="deliverable-specialty">Especialidad</label>
+                  <select id="deliverable-specialty" class="field" [(ngModel)]="deliverableForm.especialidad">
+                    @for (specialty of especialidades; track specialty) {
+                      <option [value]="specialty">{{ labels.especialidad[specialty] }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="deliverable-format">Formato</label>
+                  <select id="deliverable-format" class="field" [(ngModel)]="deliverableForm.formato">
+                    @for (format of formatos; track format) { <option [value]="format">{{ format }}</option> }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="deliverable-date">Fecha comprometida</label>
+                  <input id="deliverable-date" type="date" class="field" [(ngModel)]="deliverableForm.fecha_comprometida" />
+                </div>
+                <div>
+                  <label class="label" for="deliverable-responsible">Responsable</label>
+                  <select id="deliverable-responsible" class="field" [(ngModel)]="deliverableForm.responsable_id">
+                    <option value="">Sin asignar</option>
+                    @for (person of visibleMembers(); track person.id) {
+                      <option [value]="person.usuario_id">{{ person.staff?.full_name || person.usuario_id }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="deliverable-hours">Horas presupuestadas</label>
+                  <input id="deliverable-hours" type="number" min="0" step="0.5" class="field" [(ngModel)]="deliverableForm.horas_presupuestadas" />
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'deliverable'" (click)="createDeliverable()">
+                    {{ busy() === 'deliverable' ? 'Creando...' : 'Crear entregable' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          @if (revisionTarget(); as target) {
+            <section class="panel border-aicTeal/40 bg-aicTealSoft/20 p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="code">NUEVA REVISIÓN</p>
+                  <h3 class="mt-1 text-base font-semibold text-aicNavy">{{ target.codigo ? target.codigo + ' · ' : '' }}{{ target.nombre }}</h3>
+                  <p class="mt-1 text-sm text-slate-600">El número de revisión se asigna automáticamente y se envía a aprobación.</p>
+                </div>
+                <button type="button" class="icon-btn" (click)="cancelRevision()" aria-label="Cerrar">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="revision-file">Archivo ({{ target.formato }})</label>
+                  <input id="revision-file" type="file" class="field !h-auto py-2" (change)="onRevisionFile($event)" />
+                  @if (revisionFile(); as file) {
+                    <p class="hint">{{ file.name }} · {{ bytesLabel(file.size) }}</p>
+                  }
+                </div>
+                <div>
+                  <label class="label" for="revision-notes">Notas del cambio</label>
+                  <textarea id="revision-notes" class="field" rows="2" [(ngModel)]="revisionNotas" placeholder="Ej. Se corrigió interferencia en eje B-4"></textarea>
+                </div>
+              </div>
+              <div class="mt-4 flex gap-2">
+                <button type="button" class="btn-primary btn-sm" [disabled]="!revisionFile() || busy() === 'revision-' + target.id" (click)="submitRevision()">
+                  {{ busy() === 'revision-' + target.id ? 'Subiendo...' : 'Subir y enviar a revisión' }}
+                </button>
+                <button type="button" class="btn-ghost btn-sm" (click)="cancelRevision()">Cancelar</button>
+              </div>
+            </section>
+          }
+
+          @for (entregable of deliverables(); track entregable.id) {
+            <section class="panel overflow-hidden">
+              <div class="border-b border-line bg-slate-50/60 px-5 py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="code">{{ entregable.codigo || 'SIN CÓDIGO' }}</p>
+                      <app-chip tone="navy" [label]="labels.especialidad[entregable.especialidad]" />
+                      <app-chip tone="neutral" [label]="entregable.formato" />
+                    </div>
+                    <h3 class="mt-1 text-base font-semibold text-aicNavy">{{ entregable.nombre }}</h3>
+                    <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                      <span>Responsable: {{ entregable.responsable?.full_name || personName(entregable.responsable_id) }}</span>
+                      <span>Compromiso: {{ dateLabel(entregable.fecha_comprometida) }}</span>
+                      <span>Presupuesto: {{ number(entregable.horas_presupuestadas) }} h</span>
+                    </p>
+                  </div>
+                  @if (permission.canEdit()) {
+                    <button type="button" class="btn-ghost btn-sm" (click)="beginRevision(entregable)">
+                      <mat-icon class="!h-4 !w-4 !text-base">upload_file</mat-icon>
+                      Nueva revisión
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="divide-y divide-line">
+                @for (revision of entregable.revisiones ?? []; track revision.id) {
+                  <div class="px-5 py-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <p class="text-sm font-semibold text-aicNavy">{{ revision.version_label }}</p>
+                          <app-chip [tone]="approvalTone(revision)" [label]="approvalLabel(revision)" />
+                          <app-chip [tone]="clientRevisionTone(revision)" [label]="labels.clienteRevision[revision.cliente_estado]" />
+                          @if (isPublishedRevision(revision)) {
+                            <span class="chip chip-ok"><mat-icon class="!h-3.5 !w-3.5 !text-sm">public</mat-icon>Vigente</span>
+                          }
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500">
+                          Cargada {{ dateLabel(revision.created_at) }}
+                          @if (revision.archivo_nombre) {
+                            <span class="mx-1 text-slate-300">/</span>{{ revision.archivo_nombre }} · {{ bytesLabel(revision.archivo_bytes) }}
+                          }
+                        </p>
+                        @if (revision.notas_cambio) {
+                          <p class="mt-2 text-sm text-slate-600">{{ revision.notas_cambio }}</p>
+                        }
+                        @if (revision.cliente_comentario) {
+                          <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                            <span class="font-medium">Cliente:</span> {{ revision.cliente_comentario }}
+                          </p>
+                        }
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-2">
+                        @if (revision.archivo_path) {
+                          <button type="button" class="btn-ghost btn-sm" (click)="openRevisionFile(revision)">
+                            <mat-icon class="!h-4 !w-4 !text-base">visibility</mat-icon>
+                            Ver archivo
+                          </button>
+                        }
+                        @if (canApproveRevision(revision)) {
+                          <button type="button" class="btn-ghost btn-sm !border-emerald-200 !text-emerald-700"
+                                  [disabled]="busy() === 'revision-' + revision.id" (click)="approveRevision(entregable, revision)">
+                            Aprobar
+                          </button>
+                          <button type="button" class="btn-ghost btn-sm !border-red-200 !text-red-700"
+                                  [disabled]="busy() === 'revision-' + revision.id" (click)="observeRevision(entregable, revision)">
+                            Observar
+                          </button>
+                        }
+                        @if (canPublishRevision(revision)) {
+                          <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'revision-' + revision.id"
+                                  (click)="publishRevision(entregable, revision)">
+                            Publicar
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    @if (revision.aprobacion; as approval) {
+                      <p class="mt-2 text-[11px] text-slate-400">
+                        Solicitud v{{ approval.version }} · {{ approval.solicitado_en ? dateLabel(approval.solicitado_en) : 'sin fecha' }}
+                      </p>
+                    }
+                  </div>
+                } @empty {
+                  <p class="px-5 py-8 text-center text-sm text-slate-500">
+                    Aún no hay revisiones. Sube la primera para iniciar la aprobación.
+                  </p>
+                }
+              </div>
+            </section>
+          } @empty {
+            <section class="panel px-6 py-14 text-center">
+              <p class="text-sm text-slate-500">Todavía no hay entregables en este proyecto.</p>
+            </section>
+          }
+        </section>
+      }
+
+      @case ('tareas') {
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-aicNavy">Tareas del proyecto</h2>
+              <p class="text-sm text-slate-500">Las observaciones del cliente se convierten en tareas para el autor del entregable.</p>
+            </div>
+            @if (permission.canEdit()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openTaskForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nueva tarea
+              </button>
+            }
+          </div>
+
+          @if (showTaskForm()) {
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="panel-title">Nueva tarea</h3>
+                <button type="button" class="icon-btn" (click)="showTaskForm.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+              </div>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="sm:col-span-2">
+                  <label class="label" for="task-title">Título</label>
+                  <input id="task-title" class="field" [(ngModel)]="taskForm.titulo" placeholder="Corregir interferencia..." />
+                </div>
+                <div>
+                  <label class="label" for="task-deliverable">Entregable</label>
+                  <select id="task-deliverable" class="field" [(ngModel)]="taskForm.entregable_id">
+                    <option value="">Sin entregable</option>
+                    @for (entregable of deliverables(); track entregable.id) {
+                      <option [value]="entregable.id">{{ entregable.codigo || entregable.nombre }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="task-person">Responsable</label>
+                  <select id="task-person" class="field" [(ngModel)]="taskForm.responsable_id">
+                    <option value="">Sin asignar</option>
+                    @for (person of visibleMembers(); track person.id) {
+                      <option [value]="person.usuario_id">{{ person.staff?.full_name || person.usuario_id }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="task-due">Fecha límite</label>
+                  <input id="task-due" type="date" class="field" [(ngModel)]="taskForm.fecha_limite" />
+                </div>
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="task-description">Descripción</label>
+                  <input id="task-description" class="field" [(ngModel)]="taskForm.descripcion" />
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'task'" (click)="createTask()">
+                    {{ busy() === 'task' ? 'Creando...' : 'Crear tarea' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <div class="grid gap-4 lg:grid-cols-4">
+            @for (estado of tareasEstados; track estado) {
+              <section class="panel flex flex-col">
+                <div class="flex items-center justify-between border-b border-line px-4 py-3">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2 w-2 rounded-full"
+                          [class]="estado === 'PENDIENTE' ? 'bg-slate-400' : estado === 'EN_PROCESO' ? 'bg-aicTeal' : estado === 'BLOQUEADA' ? 'bg-red-500' : 'bg-emerald-500'"></span>
+                    <h3 class="text-sm font-semibold text-aicNavy">{{ labels.tarea[estado] }}</h3>
+                  </div>
+                  <span class="chip chip-neutral">{{ tasksByEstado(estado).length }}</span>
+                </div>
+                <div class="flex-1 space-y-2 p-3">
+                  @for (task of tasksByEstado(estado); track task.id) {
+                    <article class="rounded-xl border border-line bg-white p-3 shadow-sm">
+                      <div class="flex items-start justify-between gap-2">
+                        <p class="text-sm font-medium leading-snug text-ink">{{ task.titulo }}</p>
+                        @if (task.origen === 'CLIENTE') {
+                          <app-chip tone="warn" label="Cliente" />
+                        } @else if (task.origen === 'RFI') {
+                          <app-chip tone="navy" label="RFI" />
+                        } @else if (task.origen === 'INCIDENCIA') {
+                          <app-chip tone="bad" label="Incidencia" />
+                        }
+                      </div>
+                      @if (task.descripcion) {
+                        <p class="mt-1 line-clamp-3 text-xs text-slate-500">{{ task.descripcion }}</p>
+                      }
+                      <div class="mt-2 space-y-1 text-[11px] text-slate-500">
+                        <p class="truncate"><span class="text-slate-400">Entregable:</span> {{ entregableName(task.entregable_id) }}</p>
+                        <p class="truncate"><span class="text-slate-400">Responsable:</span> {{ task.responsable?.full_name || personName(task.responsable_id) }}</p>
+                        @if (task.fecha_limite) {
+                          <p [class]="isOverdue(task.fecha_limite) && task.estado !== 'HECHA' ? 'font-medium text-red-600' : ''">
+                            {{ dateLabel(task.fecha_limite) }} · {{ daysLabel(task.fecha_limite) }}
+                          </p>
+                        }
+                      </div>
+                      @if (permission.canEdit()) {
+                        <div class="mt-3 flex items-center gap-1.5">
+                          <select class="field !h-8 flex-1 !text-xs" [ngModel]="task.estado" [disabled]="busy() === 'task-' + task.id"
+                                  (ngModelChange)="updateTaskStatus(task, $event)" aria-label="Mover tarea">
+                            @for (option of tareasEstados; track option) { <option [value]="option">{{ labels.tarea[option] }}</option> }
+                          </select>
+                          <button type="button" class="icon-btn !h-8 !w-8 text-slate-400 hover:text-red-700"
+                                  [disabled]="busy() === 'task-' + task.id" (click)="deleteTask(task)" aria-label="Eliminar tarea">
+                            <mat-icon class="!h-4 !w-4 !text-base">delete</mat-icon>
+                          </button>
+                        </div>
+                      }
+                    </article>
+                  } @empty {
+                    <p class="px-2 py-5 text-center text-xs text-slate-400">Sin tareas.</p>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        </section>
+      }
+
+      @case ('horas') {
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-aicNavy">Registro de horas</h2>
+              <p class="text-sm text-slate-500">Cada hora se valoriza con la tarifa del personal y alimenta el centro de costo del proyecto.</p>
+            </div>
+            <button type="button" class="btn-primary btn-sm" (click)="openHoursForm()">
+              <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+              Registrar horas
+            </button>
+          </div>
+
+          @if (showHoursForm()) {
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <h3 class="panel-title">Registrar horas</h3>
+                  <p class="text-xs text-slate-500">Registrando como {{ currentStaff()?.full_name || 'usuario actual' }}.</p>
+                </div>
+                <button type="button" class="icon-btn" (click)="showHoursForm.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+              </div>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div>
+                  <label class="label" for="hours-date">Fecha</label>
+                  <input id="hours-date" type="date" class="field" [(ngModel)]="hoursForm.fecha" />
+                </div>
+                <div>
+                  <label class="label" for="hours-amount">Horas</label>
+                  <input id="hours-amount" type="number" min="0.25" max="24" step="0.25" class="field" [(ngModel)]="hoursForm.horas" />
+                </div>
+                <div>
+                  <label class="label" for="hours-deliverable">Entregable</label>
+                  <select id="hours-deliverable" class="field" [(ngModel)]="hoursForm.entregable_id">
+                    <option value="">Sin entregable</option>
+                    @for (entregable of deliverables(); track entregable.id) {
+                      <option [value]="entregable.id">{{ entregable.codigo || entregable.nombre }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="hours-task">Tarea</label>
+                  <select id="hours-task" class="field" [(ngModel)]="hoursForm.tarea_id">
+                    <option value="">Sin tarea</option>
+                    @for (task of tasks(); track task.id) {
+                      <option [value]="task.id">{{ task.titulo }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="hours-notes">Notas</label>
+                  <input id="hours-notes" class="field" [(ngModel)]="hoursForm.notas" placeholder="Trabajo realizado" />
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'hours'" (click)="createHours()">
+                    {{ busy() === 'hours' ? 'Guardando...' : 'Registrar' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div class="panel p-4">
+              <p class="text-xs font-medium text-slate-500">Horas registradas</p>
+              <p class="figure mt-1 text-2xl">{{ number(totalHoras()) }}</p>
+            </div>
+            <div class="panel p-4">
+              <p class="text-xs font-medium text-slate-500">Costo acumulado</p>
+              <p class="figure mt-1 text-2xl">{{ money(totalCosto()) }}</p>
+            </div>
+            <div class="panel p-4">
+              <p class="text-xs font-medium text-slate-500">Presupuesto de horas</p>
+              <p class="figure mt-1 text-2xl">{{ number(presupuestoHoras()) }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">{{ pctOf(totalHoras(), presupuestoHoras()) }}% consumido</p>
+            </div>
+          </div>
+
+          <section class="panel overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3">Fecha</th>
+                    <th class="px-4 py-3">Persona</th>
+                    <th class="px-4 py-3">Entregable / tarea</th>
+                    <th class="px-4 py-3 text-right">Horas</th>
+                    <th class="px-4 py-3 text-right">Tarifa</th>
+                    <th class="px-4 py-3 text-right">Costo</th>
+                    <th class="px-4 py-3"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-line">
+                  @for (row of hours(); track row.id) {
+                    <tr class="row-link">
+                      <td class="whitespace-nowrap px-5 py-3">{{ dateLabel(row.fecha) }}</td>
+                      <td class="px-4 py-3">{{ row.usuario?.full_name || personName(row.usuario_id) }}</td>
+                      <td class="px-4 py-3">
+                        <p class="text-ink">{{ entregableName(row.entregable_id) }}</p>
+                        @if (row.tarea?.titulo) { <p class="text-xs text-slate-400">{{ row.tarea.titulo }}</p> }
+                      </td>
+                      <td class="px-4 py-3 text-right tabular-nums">{{ number(row.horas) }}</td>
+                      <td class="px-4 py-3 text-right tabular-nums">{{ money(row.tarifa_hora) }}</td>
+                      <td class="px-4 py-3 text-right font-medium tabular-nums text-aicNavy">{{ money(row.costo) }}</td>
+                      <td class="px-4 py-3 text-right">
+                        <button type="button" class="icon-btn !h-8 !w-8 text-slate-400 hover:text-red-700"
+                                [disabled]="busy() === 'hours-' + row.id" (click)="deleteHours(row)" aria-label="Eliminar registro">
+                          <mat-icon class="!h-4 !w-4 !text-base">delete</mat-icon>
+                        </button>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="7" class="px-5 py-10 text-center text-slate-500">Sin horas registradas todavía.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      }
+
+      @case ('consultas') {
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-aicNavy">Consultas RFI</h2>
+              <p class="text-sm text-slate-500">Preguntas del equipo o del cliente con impacto en plazo y costo.</p>
+            </div>
+            @if (permission.canEdit()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openRfiForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nueva consulta
+              </button>
+            }
+          </div>
+
+          @if (showRfiForm()) {
+            <section class="panel p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="panel-title">Nueva consulta RFI</h3>
+                <button type="button" class="icon-btn" (click)="showRfiForm.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+              </div>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="sm:col-span-2">
+                  <label class="label" for="rfi-subject">Asunto</label>
+                  <input id="rfi-subject" class="field" [(ngModel)]="rfiForm.asunto" placeholder="Consulta sobre nivel de losa" />
+                </div>
+                <div>
+                  <label class="label" for="rfi-date">Fecha límite</label>
+                  <input id="rfi-date" type="date" class="field" [(ngModel)]="rfiForm.fecha_limite" />
+                </div>
+                <div>
+                  <label class="label" for="rfi-days">Impacto en plazo (días)</label>
+                  <input id="rfi-days" type="number" min="0" class="field" [(ngModel)]="rfiForm.impacto_plazo_dias" />
+                </div>
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="rfi-question">Pregunta</label>
+                  <textarea id="rfi-question" class="field" rows="3" [(ngModel)]="rfiForm.pregunta"></textarea>
+                </div>
+                <div>
+                  <label class="label" for="rfi-cost">Impacto en costo (S/)</label>
+                  <input id="rfi-cost" type="number" min="0" step="0.01" class="field" [(ngModel)]="rfiForm.impacto_costo" />
+                </div>
+                <div class="flex items-end xl:col-span-4">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'rfi'" (click)="createRfi()">Registrar consulta</button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <div class="space-y-3">
+            @for (rfi of rfis(); track rfi.id) {
+              <article class="panel p-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="code">RFI-{{ rfi.numero }}</p>
+                      <app-chip [tone]="rfiTone(rfi.estado)" [label]="labels.rfi[rfi.estado]" />
+                      @if (rfi.origen === 'PORTAL') { <app-chip tone="navy" label="Portal del cliente" /> }
+                      @if (!rfi.publicada_en) { <app-chip tone="neutral" label="No publicada" /> }
+                    </div>
+                    <h3 class="mt-1 text-sm font-semibold text-aicNavy">{{ rfi.asunto }}</h3>
+                    <p class="mt-1 whitespace-pre-line text-sm text-slate-600">{{ rfi.pregunta }}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    @if (!rfi.publicada_en && permission.canEdit()) {
+                      <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'rfi-' + rfi.id" (click)="publishRfi(rfi)">Publicar</button>
+                    }
+                    @if (rfi.estado !== 'CERRADA' && permission.canEdit()) {
+                      <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'rfi-' + rfi.id" (click)="closeRfi(rfi)">Cerrar</button>
+                    }
+                  </div>
+                </div>
+
+                <div class="mt-3 grid gap-3 text-xs text-slate-500 sm:grid-cols-3">
+                  <p><span class="text-slate-400">Límite:</span> {{ dateLabel(rfi.fecha_limite) }}</p>
+                  <p><span class="text-slate-400">Impacto plazo:</span> {{ rfi.impacto_plazo_dias }} día(s)</p>
+                  <p><span class="text-slate-400">Impacto costo:</span> {{ money(rfi.impacto_costo) }}</p>
+                </div>
+
+                @if (rfi.respuesta) {
+                  <div class="mt-3 rounded-lg border border-aicTeal/30 bg-aicTealSoft/30 px-3.5 py-2.5">
+                    <p class="text-xs font-semibold text-aicTealDeep">Respuesta</p>
+                    <p class="mt-1 whitespace-pre-line text-sm text-ink">{{ rfi.respuesta }}</p>
+                  </div>
+                }
+
+                @if (rfiAnsweringId() === rfi.id) {
+                  <div class="mt-3 flex flex-wrap items-end gap-2">
+                    <div class="min-w-[220px] flex-1">
+                      <label class="label" for="rfi-answer">Respuesta</label>
+                      <textarea id="rfi-answer" class="field" rows="2" [(ngModel)]="rfiAnswerText"></textarea>
+                    </div>
+                    <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'rfi-' + rfi.id" (click)="answerRfi(rfi)">Guardar respuesta</button>
+                    <button type="button" class="btn-ghost btn-sm" (click)="rfiAnsweringId.set(null)">Cancelar</button>
+                  </div>
+                } @else if (permission.canEdit()) {
+                  <button type="button" class="btn-ghost btn-sm mt-3" (click)="startRfiAnswer(rfi)">
+                    {{ rfi.respuesta ? 'Editar respuesta' : 'Responder' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <section class="panel px-6 py-14 text-center">
+                <p class="text-sm text-slate-500">Sin consultas registradas.</p>
+              </section>
+            }
+          </div>
+        </section>
+      }
+
+      @case ('documentos') {
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-lg font-semibold text-aicNavy">Documentos del proyecto</h2>
+            <p class="text-sm text-slate-500">Contratos, expedientes y archivos vinculados. Los entregables se gestionan en su pestaña.</p>
+          </div>
+          <section class="panel overflow-hidden">
+            <div class="divide-y divide-line">
+              @for (doc of documents(); track doc.id) {
+                <div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                  <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-aicNavySoft text-aicNavy">
+                    <mat-icon class="!h-5 !w-5 !text-xl">description</mat-icon>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-ink">{{ doc.description || doc.doc_type || 'Documento' }}</p>
+                    <p class="truncate text-xs text-slate-500">{{ doc.storage_path || 'Sin archivo' }} · {{ dateLabel(doc.created_at) }}</p>
+                  </div>
+                  @if (doc.storage_path) {
+                    <button type="button" class="btn-ghost btn-sm" (click)="openDocument(doc)">
+                      <mat-icon class="!h-4 !w-4 !text-base">open_in_new</mat-icon>
+                      Abrir
+                    </button>
+                  }
+                </div>
+              } @empty {
+                <p class="px-5 py-12 text-center text-sm text-slate-500">El proyecto todavía no tiene documentos vinculados.</p>
+              }
+            </div>
+          </section>
+        </section>
+      }
+
+      @case ('costos') {
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-lg font-semibold text-aicNavy">Costos del proyecto</h2>
+            <p class="text-sm text-slate-500">Horas reales × tarifa del personal. Centro de costo #{{ p.centro_costo_id || p.id }}.</p>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div class="panel p-5">
+              <p class="text-xs font-medium text-slate-500">Costo real acumulado</p>
+              <p class="figure mt-1 text-2xl">{{ money(totalCosto()) }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">{{ number(totalHoras()) }} horas registradas</p>
+            </div>
+            <div class="panel p-5">
+              <p class="text-xs font-medium text-slate-500">Horas presupuestadas</p>
+              <p class="figure mt-1 text-2xl">{{ number(presupuestoHoras()) }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">{{ pctOf(totalHoras(), presupuestoHoras()) }}% consumido</p>
+            </div>
+            <div class="panel p-5">
+              <p class="text-xs font-medium text-slate-500">Desvío de horas</p>
+              <p class="figure mt-1 text-2xl" [class]="totalHoras() > presupuestoHoras() ? 'text-red-700' : 'text-emerald-700'">
+                {{ number(totalHoras() - presupuestoHoras()) }} h
+              </p>
+              <p class="mt-1 text-[11px] text-slate-400">Real − presupuesto</p>
+            </div>
+          </div>
+
+          <div class="grid gap-4 xl:grid-cols-2">
+            <section class="panel overflow-hidden">
+              <div class="panel-head">
+                <h3 class="panel-title">Costo por entregable</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                    <tr>
+                      <th class="px-5 py-3">Entregable</th>
+                      <th class="px-4 py-3 text-right">Presup. h</th>
+                      <th class="px-4 py-3 text-right">Real h</th>
+                      <th class="px-4 py-3 text-right">Costo</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-line">
+                    @for (entregable of deliverables(); track entregable.id) {
+                      <tr>
+                        <td class="px-5 py-3">
+                          <p class="font-medium text-ink">{{ entregable.nombre }}</p>
+                          <p class="code">{{ entregable.codigo || 'SIN CÓDIGO' }}</p>
+                        </td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ number(entregable.horas_presupuestadas) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ number(costoEntregable().get(entregable.id)?.horas ?? 0) }}</td>
+                        <td class="px-4 py-3 text-right font-medium tabular-nums text-aicNavy">{{ money(costoEntregable().get(entregable.id)?.costo ?? 0) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4" class="px-5 py-8 text-center text-slate-500">Sin entregables.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel overflow-hidden">
+              <div class="panel-head">
+                <h3 class="panel-title">Costo por persona</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                    <tr>
+                      <th class="px-5 py-3">Persona</th>
+                      <th class="px-4 py-3 text-right">Tarifa</th>
+                      <th class="px-4 py-3 text-right">Horas</th>
+                      <th class="px-4 py-3 text-right">Costo</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-line">
+                    @for (item of costoPersonaRows(); track $index) {
+                      <tr>
+                        <td class="px-5 py-3 font-medium text-ink">{{ item.nombre }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ money(item.tarifa) }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums">{{ number(item.horas) }}</td>
+                        <td class="px-4 py-3 text-right font-medium tabular-nums text-aicNavy">{{ money(item.costo) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4" class="px-5 py-8 text-center text-slate-500">Sin horas registradas.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

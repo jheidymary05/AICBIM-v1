@@ -1,0 +1,1788 @@
+<div class="space-y-5">
+  @if (isLoading()) {
+    <div class="space-y-4">
+      <div class="skeleton h-28 !rounded-2xl"></div>
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        @for (i of [1, 2, 3, 4, 5]; track i) { <div class="skeleton h-24 !rounded-2xl"></div> }
+      </div>
+      <div class="skeleton h-80 !rounded-2xl"></div>
+    </div>
+  } @else if (loadingError()) {
+    <section class="panel px-6 py-14 text-center">
+      <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-700">
+        <mat-icon class="!h-7 !w-7 !text-3xl">error_outline</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">{{ loadingError() }}</p>
+      <a routerLink="/obras" class="btn-ghost btn-sm mt-4">Volver a obras</a>
+    </section>
+  } @else if (obra(); as o) {
+    <div class="rise flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 items-start gap-3">
+        <a routerLink="/obras" class="icon-btn mt-0.5 shrink-0" aria-label="Volver a obras">
+          <mat-icon>arrow_back</mat-icon>
+        </a>
+        <div class="min-w-0">
+          <p class="code">{{ o.project_code }}</p>
+          <h1 class="mt-0.5 text-2xl font-semibold leading-tight text-aicNavy">{{ o.title }}</h1>
+          <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            <mat-icon class="!h-4 !w-4 !text-base text-slate-400">business</mat-icon>
+            {{ o.cliente_nombre || 'Cliente sin ficha' }}
+            @if (o.contract_number) {
+              <span class="text-slate-300">/</span>
+              @if (o.contract_id) {
+                <a [routerLink]="['/contratos']" [queryParams]="{ contrato: o.contract_id }" class="code !text-xs !text-aicTealDeep hover:underline">
+                  CTR {{ o.contract_number }} ↗
+                </a>
+              } @else {
+                <span class="code !text-xs !text-ink">CTR {{ o.contract_number }}</span>
+              }
+            }
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <app-chip [tone]="'teal'" label="Obra civil" />
+        <app-chip [tone]="tone(o.estado)" [label]="label(o.estado)" />
+        @if (o.presupuesto_estado) {
+          <app-chip [tone]="tone(o.presupuesto_estado)" [label]="'Presupuesto · ' + label(o.presupuesto_estado)" />
+        }
+        <a [routerLink]="['/logistica']" [queryParams]="{ tab: 'requerimientos', obra: o.id }" class="btn-ghost btn-sm">
+          <mat-icon class="!h-4 !w-4 !text-base">inventory_2</mat-icon>Logística
+        </a>
+        <a [routerLink]="['/finanzas']" [queryParams]="{ tab: 'rentabilidad', obra: o.id }" class="btn-primary btn-sm">
+          <mat-icon class="!h-4 !w-4 !text-base">payments</mat-icon>Finanzas
+        </a>
+      </div>
+    </div>
+
+    @if (dataWarning()) {
+      <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+        {{ dataWarning() }}
+      </p>
+    }
+
+    <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-5" style="--i: 1">
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Presupuesto contractual</p>
+        <p class="figure mt-1 text-2xl">{{ money(o.presupuesto_total) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">
+          {{ o.presupuesto_revision ? 'Revisión ' + o.presupuesto_revision : 'Sin presupuesto' }}
+        </p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Valorizado aprobado</p>
+        <p class="figure mt-1 text-2xl">{{ money(o.monto_valorizado) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">
+          {{ o.ultima_valorizacion ? 'Última valorización N° ' + o.ultima_valorizacion : 'Sin valorizaciones' }}
+        </p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Avance físico</p>
+        <p class="figure mt-1 text-2xl">{{ avanceFisico() }}%</p>
+        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <span class="block h-full rounded-full bg-aicTeal" [style.width.%]="avanceFisico()"></span>
+        </div>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Ejecutado vs. presupuesto</p>
+        <p class="figure mt-1 text-2xl">{{ ejecutado() }}%</p>
+        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <span class="block h-full rounded-full bg-aicNavy" [style.width.%]="ejecutado()"></span>
+        </div>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Pendientes</p>
+        <p class="figure mt-1 text-2xl">{{ (o.calidad_abiertos || 0) + (o.ssoma_abiertos || 0) + (o.requerimientos_pendientes || 0) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">
+          {{ o.calidad_abiertos || 0 }} calidad · {{ o.ssoma_abiertos || 0 }} SSOMA · {{ o.requerimientos_pendientes || 0 }} req.
+        </p>
+      </div>
+    </section>
+
+    <nav class="rise flex gap-1 overflow-x-auto border-b border-line" style="--i: 2" aria-label="Secciones de la obra">
+      @for (tab of tabs; track tab.key) {
+        <button type="button"
+                class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+                [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+                [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+                (click)="setTab(tab.key)">
+          <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+          {{ tab.label }}
+        </button>
+      }
+    </nav>
+
+    @switch (activeTab()) {
+      @case ('resumen') {
+        <section class="rise grid gap-4 xl:grid-cols-[1.55fr_1fr]" style="--i: 3">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Datos de la obra</h2>
+                <p class="text-xs text-slate-500">Residente, supervisión, plazos y monto contractual.</p>
+              </div>
+              @if (permission.canEdit()) {
+                <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'summary'" (click)="saveSummary()">
+                  {{ busy() === 'summary' ? 'Guardando...' : 'Guardar' }}
+                </button>
+              }
+            </div>
+            <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="label" for="obra-title">Nombre de la obra</label>
+                <input id="obra-title" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.title" />
+              </div>
+              <div>
+                <label class="label" for="obra-state">Estado</label>
+                <select id="obra-state" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.estado">
+                  @for (estado of estados; track estado) { <option [value]="estado">{{ label(estado) }}</option> }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="obra-resident">Residente de obra</label>
+                <select id="obra-resident" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.residente_id">
+                  <option value="">Sin residente</option>
+                  @for (person of staff(); track person.id) {
+                    <option [value]="person.id">{{ person.full_name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="obra-supervisor">Supervisión externa</label>
+                <input id="obra-supervisor" class="field" [disabled]="!permission.canEdit()"
+                       [(ngModel)]="summary.supervisor_externo" placeholder="Empresa o profesional supervisor" />
+              </div>
+              <div>
+                <label class="label" for="obra-start">Fecha de inicio</label>
+                <input id="obra-start" type="date" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.fecha_inicio" />
+              </div>
+              <div>
+                <label class="label" for="obra-end">Fecha de fin</label>
+                <input id="obra-end" type="date" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.fecha_fin" />
+              </div>
+              <div>
+                <label class="label" for="obra-days">Plazo (días)</label>
+                <input id="obra-days" type="number" min="1" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.plazo_dias" />
+              </div>
+              <div>
+                <label class="label" for="obra-land">Entrega de terreno</label>
+                <input id="obra-land" type="date" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.fecha_entrega_terreno" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="obra-amount">Monto del contrato (S/)</label>
+                <input id="obra-amount" type="number" min="0" step="0.01" class="field" [disabled]="!permission.canEdit()" [(ngModel)]="summary.monto_contrato" />
+              </div>
+            </div>
+          </section>
+
+          <div class="space-y-4">
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Resumen económico</h2></div>
+              <dl class="space-y-3 px-5 pb-5 text-sm">
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Costo directo del presupuesto</dt>
+                  <dd class="font-semibold text-aicNavy">{{ money(costoDirecto()) }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Presupuesto total</dt>
+                  <dd class="font-semibold text-aicNavy">{{ money(o.presupuesto_total) }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Valorizado aprobado</dt>
+                  <dd class="font-semibold text-aicNavy">{{ money(o.monto_valorizado) }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Saldo por valorizar</dt>
+                  <dd class="font-semibold text-aicNavy">{{ money((o.presupuesto_total || 0) - (o.monto_valorizado || 0)) }}</dd>
+                </div>
+                <div class="flex items-center justify-between border-t border-line pt-3">
+                  <dt class="text-slate-500">Centro de costo</dt>
+                  <dd class="code">#{{ o.id }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Alertas de obra</h2></div>
+              <div class="space-y-2 px-5 pb-5 text-sm">
+                <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                  <span class="text-slate-600">Protocolos de calidad abiertos</span>
+                  <span class="font-semibold text-aicNavy">{{ o.calidad_abiertos || 0 }}</span>
+                </div>
+                <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                  <span class="text-slate-600">Inspecciones SSOMA abiertas</span>
+                  <span class="font-semibold text-aicNavy">{{ o.ssoma_abiertos || 0 }}</span>
+                </div>
+                <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                  <span class="text-slate-600">Requerimientos pendientes</span>
+                  <span class="font-semibold text-aicNavy">{{ o.requerimientos_pendientes || 0 }}</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Contrato y plazos</h2></div>
+              <dl class="space-y-3 px-5 pb-5 text-sm">
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Contrato</dt>
+                  <dd class="code">{{ o.contract_number || 'Sin contrato' }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Inicio</dt>
+                  <dd>{{ o.fecha_inicio || 'Por definir' }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Fin</dt>
+                  <dd>{{ o.fecha_fin || 'Por definir' }}</dd>
+                </div>
+                <div class="flex items-center justify-between">
+                  <dt class="text-slate-500">Plazo</dt>
+                  <dd>{{ o.plazo_dias ? o.plazo_dias + ' días' : 'Por definir' }}</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </section>
+      }
+
+      @case ('presupuesto') {
+        <section class="rise space-y-4" style="--i: 3">
+          @if (presupuestos().length > 0) {
+            <div class="flex flex-wrap gap-2">
+              @for (presupuesto of presupuestos(); track presupuesto.id) {
+                <button type="button" class="btn-ghost btn-sm"
+                        [class.bg-aicNavySoft]="activePresupuestoId() === presupuesto.id"
+                        [class.text-aicNavy]="activePresupuestoId() === presupuesto.id"
+                        (click)="selectPresupuesto(presupuesto)">
+                  {{ presupuesto.tipo === 'CONTRACTUAL' ? 'Contractual' : 'Meta' }} · Rev. {{ presupuesto.revision }}
+                </button>
+              }
+            </div>
+          }
+
+          @if (activePresupuesto(); as budget) {
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">
+                    Presupuesto {{ budget.tipo === 'CONTRACTUAL' ? 'contractual' : 'meta' }} · revisión {{ budget.revision }}
+                  </h2>
+                  <p class="text-xs text-slate-500">
+                    {{ budget.origen }} · {{ budget.moneda }} · {{ partidas().length }} partida(s)
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <app-chip [tone]="tone(budget.estado)" [label]="label(budget.estado)" />
+                  @if (permission.canBudget() && ['BORRADOR', 'OBSERVADO'].includes(budget.estado)) {
+                    <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'send-budget'" (click)="sendBudget()">
+                      <mat-icon class="!h-4 !w-4 !text-base">send</mat-icon>
+                      Enviar a aprobación
+                    </button>
+                  }
+                </div>
+              </div>
+              <div class="grid gap-3 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-6">
+                <div><p class="text-[11px] text-slate-500">Costo directo</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(budget.costo_directo) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Gastos generales</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(budget.gastos_generales) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Utilidad</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(budget.utilidad) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Subtotal</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(budget.subtotal) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">IGV</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(budget.igv) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Total</p><p class="mt-0.5 text-base font-semibold text-aicTealDeep">{{ money(budget.total) }}</p></div>
+              </div>
+            </section>
+
+            <section class="panel overflow-hidden">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Partidas del presupuesto</h2>
+                  <p class="text-xs text-slate-500">Los títulos agrupan las partidas; el parcial se calcula en el servidor.</p>
+                </div>
+              </div>
+              @if (partidas().length === 0) {
+                <p class="px-5 pb-5 text-sm text-slate-500">Este presupuesto todavía no tiene partidas.</p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th class="w-32">Código</th>
+                        <th>Descripción</th>
+                        <th class="w-20">Und.</th>
+                        <th class="w-24 text-right">Metrado</th>
+                        <th class="w-32 text-right">P. unitario</th>
+                        <th class="w-32 text-right">Parcial</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (partida of partidas(); track partida.id) {
+                        <tr [class.bg-slate-50]="partida.es_titulo">
+                          <td class="code">{{ partida.codigo }}</td>
+                          <td>
+                            <span [style.padding-left.px]="(partida.nivel - 1) * 12"
+                                  [class.font-semibold]="partida.es_titulo"
+                                  [class.text-aicNavy]="partida.es_titulo">{{ partida.descripcion }}</span>
+                          </td>
+                          <td>{{ partida.unidad || '—' }}</td>
+                          <td class="text-right">{{ partida.metrado === null ? '—' : number(partida.metrado) }}</td>
+                          <td class="text-right">{{ partida.precio_unitario === null ? '—' : money(partida.precio_unitario) }}</td>
+                          <td class="text-right font-medium">{{ money(partida.parcial) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          } @else {
+            <section class="panel px-6 py-10 text-center">
+              <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-aicNavySoft text-aicNavy">
+                <mat-icon>calculate</mat-icon>
+              </span>
+              <p class="mt-3 text-sm font-medium text-aicNavy">La obra todavía no tiene presupuesto.</p>
+              <p class="mt-1 text-sm text-slate-500">Importa el Excel de partidas para generar la revisión 1.</p>
+            </section>
+          }
+
+          @if (permission.canBudget()) {
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Importar presupuesto desde Excel</h2>
+                  <p class="text-xs text-slate-500">Acepta .xlsx/.xls con columnas de ítem, descripción, unidad, metrado y precio unitario.</p>
+                </div>
+              </div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="sm:col-span-2">
+                  <label class="label" for="budget-file">Archivo Excel</label>
+                  <input id="budget-file" type="file" accept=".xlsx,.xls" class="field" (change)="onBudgetFile($event)" />
+                  @if (importFileName()) {
+                    <p class="mt-1 text-[11px] text-slate-500">{{ importFileName() }} · {{ importRows().length }} partida(s) detectada(s)</p>
+                  }
+                </div>
+                <div>
+                  <label class="label" for="budget-type">Tipo</label>
+                  <select id="budget-type" class="field" [(ngModel)]="budgetTipo">
+                    <option value="CONTRACTUAL">Contractual</option>
+                    <option value="META">Meta</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="budget-gg">Gastos generales (%)</label>
+                  <input id="budget-gg" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetGg" />
+                </div>
+                <div>
+                  <label class="label" for="budget-utility">Utilidad (%)</label>
+                  <input id="budget-utility" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetUtilidad" />
+                </div>
+                <div>
+                  <label class="label" for="budget-igv">IGV (%)</label>
+                  <input id="budget-igv" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetIgv" />
+                </div>
+                <div class="flex items-end sm:col-span-2">
+                  <button type="button" class="btn-primary w-full" [disabled]="importing() || importRows().length === 0" (click)="importBudget()">
+                    <mat-icon class="!h-4 !w-4 !text-base">upload_file</mat-icon>
+                    {{ importing() ? 'Importando...' : 'Importar y recalcular' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            @if (activePresupuesto(); as budget) {
+              @if (['BORRADOR', 'OBSERVADO'].includes(budget.estado)) {
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2 class="panel-title">Porcentajes del presupuesto</h2>
+                      <p class="text-xs text-slate-500">Al cambiar los porcentajes se recalculan gastos generales, utilidad, IGV y total.</p>
+                    </div>
+                    <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'budget-totals'" (click)="updateBudgetTotals()">
+                      Recalcular
+                    </button>
+                  </div>
+                  <div class="grid gap-4 px-5 pb-5 sm:grid-cols-3">
+                    <div>
+                      <label class="label" for="budget-gg-edit">GG (%)</label>
+                      <input id="budget-gg-edit" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetGg" />
+                    </div>
+                    <div>
+                      <label class="label" for="budget-utility-edit">Utilidad (%)</label>
+                      <input id="budget-utility-edit" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetUtilidad" />
+                    </div>
+                    <div>
+                      <label class="label" for="budget-igv-edit">IGV (%)</label>
+                      <input id="budget-igv-edit" type="number" min="0" step="0.01" class="field" [(ngModel)]="budgetIgv" />
+                    </div>
+                  </div>
+                </section>
+              }
+            }
+          }
+        </section>
+      }
+
+      @case ('cronograma') {
+        <section class="rise grid gap-4 xl:grid-cols-[1fr_1.7fr]" style="--i: 3">
+          <div class="space-y-4">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Cronogramas</h2>
+                  <p class="text-xs text-slate-500">{{ cronogramas().length }} revisión(es)</p>
+                </div>
+                @if (permission.canEdit()) {
+                  <button type="button" class="btn-primary btn-sm" (click)="showCronogramaForm.set(!showCronogramaForm())">
+                    <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                    Nuevo
+                  </button>
+                }
+              </div>
+              @if (showCronogramaForm()) {
+                <div class="space-y-3 px-5 pb-5">
+                  <div>
+                    <label class="label" for="crono-name">Nombre</label>
+                    <input id="crono-name" class="field" [(ngModel)]="cronogramaForm.nombre" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div>
+                      <label class="label" for="crono-start">Inicio</label>
+                      <input id="crono-start" type="date" class="field" [(ngModel)]="cronogramaForm.fecha_inicio" />
+                    </div>
+                    <div>
+                      <label class="label" for="crono-end">Fin</label>
+                      <input id="crono-end" type="date" class="field" [(ngModel)]="cronogramaForm.fecha_fin" />
+                    </div>
+                  </div>
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'cronograma'" (click)="createCronograma()">
+                    {{ busy() === 'cronograma' ? 'Creando...' : 'Crear cronograma' }}
+                  </button>
+                </div>
+              }
+              <div class="space-y-2 px-5 pb-5">
+                @for (cronograma of cronogramas(); track cronograma.id) {
+                  <button type="button" class="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition"
+                          [class.border-aicTeal]="selectedCronogramaId() === cronograma.id"
+                          [class.bg-aicTealSoft]="selectedCronogramaId() === cronograma.id"
+                          [class.border-line]="selectedCronogramaId() !== cronograma.id"
+                          (click)="selectCronograma(cronograma)">
+                    <span>
+                      <span class="block font-medium text-aicNavy">{{ cronograma.nombre }}</span>
+                      <span class="text-[11px] text-slate-500">Rev. {{ cronograma.revision }} · {{ cronograma.fecha_inicio }} → {{ cronograma.fecha_fin }}</span>
+                    </span>
+                    <app-chip [tone]="tone(cronograma.estado)" [label]="label(cronograma.estado)" />
+                  </button>
+                } @empty {
+                  <p class="text-sm text-slate-500">Aún no hay cronogramas.</p>
+                }
+              </div>
+            </section>
+          </div>
+
+          <section class="panel overflow-hidden">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Actividades</h2>
+                <p class="text-xs text-slate-500">
+                  {{ activeCronogramaNombre() || 'Selecciona un cronograma' }} · {{ actividades().length }} actividad(es)
+                </p>
+              </div>
+            </div>
+            @if (actividades().length === 0) {
+              <p class="px-5 pb-5 text-sm text-slate-500">El cronograma no tiene actividades registradas.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th class="w-24">Código</th>
+                      <th>Actividad</th>
+                      <th class="w-28">Inicio</th>
+                      <th class="w-28">Fin</th>
+                      <th class="w-20 text-right">Días</th>
+                      <th class="w-24 text-right">%</th>
+                      <th class="w-32 text-right">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (actividad of actividades(); track actividad.id) {
+                      <tr [class.bg-slate-50]="actividad.hito">
+                        <td class="code">{{ actividad.codigo }}</td>
+                        <td>
+                          <span [class.font-semibold]="actividad.hito">{{ actividad.nombre }}</span>
+                          @if (actividad.hito) { <span class="ml-1 text-[10px] text-aicTealDeep">HITO</span> }
+                        </td>
+                        <td>{{ actividad.fecha_inicio }}</td>
+                        <td>{{ actividad.fecha_fin }}</td>
+                        <td class="text-right">{{ actividad.duracion }}</td>
+                        <td class="text-right">{{ number(actividad.porcentaje) }}</td>
+                        <td class="text-right">{{ money(actividad.monto) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        </section>
+      }
+
+      @case ('cuaderno') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-500">{{ asientos().length }} asiento(s) en el cuaderno de obra.</p>
+            @if (permission.canEdit()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showAsientoForm.set(!showAsientoForm())">
+                <mat-icon class="!h-4 !w-4 !text-base">edit_note</mat-icon>
+                Nuevo asiento
+              </button>
+            }
+          </div>
+
+          @if (showAsientoForm()) {
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Nuevo asiento</h2></div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="asiento-date">Fecha</label>
+                  <input id="asiento-date" type="date" class="field" [(ngModel)]="asientoForm.fecha" />
+                </div>
+                <div>
+                  <label class="label" for="asiento-type">Tipo</label>
+                  <select id="asiento-type" class="field" [(ngModel)]="asientoForm.tipo">
+                    @for (tipo of cuadernoTipos; track tipo) { <option [value]="tipo">{{ cuadernoLabels[tipo] }}</option> }
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="asiento-title">Título</label>
+                  <input id="asiento-title" class="field" [(ngModel)]="asientoForm.titulo" placeholder="Opcional" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="asiento-body">Descripción</label>
+                  <textarea id="asiento-body" class="field min-h-24" [(ngModel)]="asientoForm.descripcion" placeholder="Detalle del asiento"></textarea>
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="button" class="btn-primary" [disabled]="busy() === 'asiento'" (click)="createAsiento()">
+                    {{ busy() === 'asiento' ? 'Guardando...' : 'Registrar asiento' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <section class="space-y-3">
+            @for (asiento of asientos(); track asiento.id) {
+              <article class="panel p-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="flex items-start gap-3">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-aicNavySoft font-mono text-sm font-semibold text-aicNavy">
+                      {{ asiento.numero }}
+                    </span>
+                    <div>
+                      <p class="text-sm font-semibold text-aicNavy">{{ asiento.titulo || cuadernoLabels[asiento.tipo] }}</p>
+                      <p class="text-[11px] text-slate-500">
+                        {{ asiento.fecha }} · {{ cuadernoLabels[asiento.tipo] }} · {{ asiento.creado_por_nombre || 'Sin autor' }}
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <app-chip [tone]="tone(asiento.estado)" [label]="label(asiento.estado)" />
+                    @if (asiento.estado === 'BORRADOR' && permission.canEdit()) {
+                      <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'asiento-' + asiento.id" (click)="approveAsiento(asiento)">
+                        Aprobar
+                      </button>
+                    }
+                  </div>
+                </div>
+                <p class="mt-3 whitespace-pre-line text-sm text-slate-600">{{ asiento.descripcion }}</p>
+              </article>
+            } @empty {
+              <section class="panel px-6 py-10 text-center">
+                <p class="text-sm font-medium text-aicNavy">El cuaderno está vacío.</p>
+                <p class="mt-1 text-sm text-slate-500">Registra notas, instrucciones u ocurrencias de la obra.</p>
+              </section>
+            }
+          </section>
+        </section>
+      }
+
+      @case ('partes') {
+        <section class="rise grid gap-4 xl:grid-cols-[320px_1fr]" style="--i: 3">
+          <div class="space-y-4">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Partes diarios</h2>
+                  <p class="text-xs text-slate-500">{{ partes().length }} registro(s)</p>
+                </div>
+                @if (permission.canEdit()) {
+                  <button type="button" class="btn-primary btn-sm" (click)="showParteForm.set(!showParteForm())">
+                    <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                    Nuevo
+                  </button>
+                }
+              </div>
+
+              @if (showParteForm()) {
+                <div class="space-y-3 border-b border-line px-5 pb-4">
+                  <div>
+                    <label class="label" for="parte-date">Fecha</label>
+                    <input id="parte-date" type="date" class="field" [(ngModel)]="parteForm.fecha" />
+                  </div>
+                  <div>
+                    <label class="label" for="parte-weather">Clima</label>
+                    <input id="parte-weather" class="field" [(ngModel)]="parteForm.clima" placeholder="Ej. Soleado / lluvia" />
+                  </div>
+                  <div>
+                    <label class="label" for="parte-notes">Observaciones</label>
+                    <textarea id="parte-notes" class="field min-h-20" [(ngModel)]="parteForm.observaciones"></textarea>
+                  </div>
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'parte'" (click)="createParte()">
+                    {{ busy() === 'parte' ? 'Creando...' : 'Crear parte' }}
+                  </button>
+                </div>
+              }
+
+              <div class="space-y-2 px-5 pb-5 pt-4">
+                @for (parte of partes(); track parte.id) {
+                  <button type="button" class="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition"
+                          [class.border-aicTeal]="selectedParteId() === parte.id"
+                          [class.bg-aicTealSoft]="selectedParteId() === parte.id"
+                          [class.border-line]="selectedParteId() !== parte.id"
+                          (click)="selectParte(parte)">
+                    <span>
+                      <span class="block font-medium text-aicNavy">{{ parte.fecha }}</span>
+                      <span class="text-[11px] text-slate-500">
+                        {{ (parte.partidas?.length || 0) }} partida(s) · {{ parte.clima || 'Sin clima' }}
+                      </span>
+                    </span>
+                    <app-chip [tone]="tone(parte.estado)" [label]="label(parte.estado)" />
+                  </button>
+                } @empty {
+                  <p class="text-sm text-slate-500">Aún no hay partes diarios.</p>
+                }
+              </div>
+            </section>
+          </div>
+
+          <div class="space-y-4">
+            @if (activeParte(); as parte) {
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 class="panel-title">Parte del {{ parte.fecha }}</h2>
+                    <p class="text-xs text-slate-500">{{ parte.clima || 'Clima no registrado' }} · {{ metradoParte() | number:'1.0-2' }} de metrado registrado</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <app-chip [tone]="tone(parte.estado)" [label]="label(parte.estado)" />
+                    @if (permission.canEdit() && parte.estado === 'BORRADOR') {
+                      <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'parte-' + parte.id" (click)="changeParteEstado(parte, 'ENVIADO')">
+                        Enviar
+                      </button>
+                    }
+                    @if (permission.canEdit() && parte.estado === 'ENVIADO') {
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'parte-' + parte.id" (click)="changeParteEstado(parte, 'APROBADO')">
+                        Aprobar
+                      </button>
+                    }
+                  </div>
+                </div>
+                @if (parte.observaciones) {
+                  <p class="px-5 pb-4 text-sm text-slate-600">{{ parte.observaciones }}</p>
+                }
+              </section>
+
+              <section class="panel">
+                <div class="panel-head"><h2 class="panel-title">Metrados ejecutados</h2></div>
+                @if (permission.canEdit() && parte.estado === 'BORRADOR') {
+                  <div class="grid gap-3 border-b border-line px-5 pb-4 sm:grid-cols-3">
+                    <div class="sm:col-span-2">
+                      <label class="label" for="parte-partida">Partida</label>
+                      <select id="parte-partida" class="field" [(ngModel)]="partePartidaForm.partida_id">
+                        <option value="">Selecciona una partida</option>
+                        @for (partida of partidasDisponibles(); track partida.id) {
+                          <option [value]="partida.id">{{ partida.codigo }} · {{ partida.descripcion }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div>
+                      <label class="label" for="parte-metrado">Metrado</label>
+                      <input id="parte-metrado" type="number" min="0.0001" step="0.0001" class="field" [(ngModel)]="partePartidaForm.metrado_ejecutado" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="label" for="parte-obs">Observación</label>
+                      <input id="parte-obs" class="field" [(ngModel)]="partePartidaForm.observacion" placeholder="Opcional" />
+                    </div>
+                    <div class="flex items-end">
+                      <button type="button" class="btn-primary w-full" [disabled]="busy() === 'parte-partida'" (click)="addPartePartida()">
+                        Agregar metrado
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                @if ((parte.partidas?.length || 0) === 0) {
+                  <p class="px-5 pb-5 text-sm text-slate-500">El parte no tiene metrados registrados.</p>
+                } @else {
+                  <div class="overflow-x-auto">
+                    <table class="table">
+                      <thead>
+                        <tr>
+                          <th class="w-28">Código</th>
+                          <th>Partida</th>
+                          <th class="w-20">Und.</th>
+                          <th class="w-32 text-right">Metrado</th>
+                          <th class="w-32 text-right">P. unitario</th>
+                          <th class="w-32 text-right">Parcial</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (linea of parte.partidas ?? []; track linea.id) {
+                          <tr>
+                            <td class="code">{{ linea.partida?.codigo || '—' }}</td>
+                            <td>
+                              {{ linea.partida?.descripcion || 'Partida sin detalle' }}
+                              @if (linea.observacion) { <span class="block text-[11px] text-slate-400">{{ linea.observacion }}</span> }
+                            </td>
+                            <td>{{ linea.partida?.unidad || '—' }}</td>
+                            <td class="text-right">{{ number(linea.metrado_ejecutado) }}</td>
+                            <td class="text-right">{{ money(linea.partida?.precio_unitario) }}</td>
+                            <td class="text-right">{{ money((linea.partida?.precio_unitario || 0) * linea.metrado_ejecutado) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </section>
+
+              @if ((parte.personal?.length || 0) > 0 || (parte.equipos?.length || 0) > 0) {
+                <section class="grid gap-4 sm:grid-cols-2">
+                  <div class="panel overflow-hidden">
+                    <div class="panel-head"><h2 class="panel-title">Personal</h2></div>
+                    <table class="table">
+                      <thead><tr><th>Nombre</th><th class="w-16 text-right">Horas</th><th class="w-28 text-right">Costo</th></tr></thead>
+                      <tbody>
+                        @for (persona of parte.personal ?? []; track persona.id) {
+                          <tr><td>{{ persona.nombre }}</td><td class="text-right">{{ number(persona.horas) }}</td><td class="text-right">{{ money(persona.costo) }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="panel overflow-hidden">
+                    <div class="panel-head"><h2 class="panel-title">Equipos</h2></div>
+                    <table class="table">
+                      <thead><tr><th>Equipo</th><th class="w-16 text-right">Horas</th><th class="w-28 text-right">Costo</th></tr></thead>
+                      <tbody>
+                        @for (equipo of parte.equipos ?? []; track equipo.id) {
+                          <tr><td>{{ equipo.nombre }}</td><td class="text-right">{{ number(equipo.horas) }}</td><td class="text-right">{{ money(equipo.costo) }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+            } @else {
+              <section class="panel px-6 py-12 text-center">
+                <p class="text-sm font-medium text-aicNavy">Selecciona o crea un parte diario.</p>
+                <p class="mt-1 text-sm text-slate-500">Los partes guardan metrados, clima y observaciones para la valorización.</p>
+              </section>
+            }
+          </div>
+        </section>
+      }
+
+      @case ('valorizaciones') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-500">{{ valorizaciones().length }} valorización(es) generadas.</p>
+            @if (permission.canValorizar()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showValorizacionForm.set(!showValorizacionForm())">
+                <mat-icon class="!h-4 !w-4 !text-base">receipt_long</mat-icon>
+                Generar valorización
+              </button>
+            }
+          </div>
+
+          @if (showValorizacionForm()) {
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Nueva valorización</h2>
+                  <p class="text-xs text-slate-500">Se calcula con los metrados de los partes diarios del periodo.</p>
+                </div>
+              </div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-5">
+                <div>
+                  <label class="label" for="val-start">Periodo inicio</label>
+                  <input id="val-start" type="date" class="field" [(ngModel)]="valorizacionForm.periodo_inicio" />
+                </div>
+                <div>
+                  <label class="label" for="val-end">Periodo fin</label>
+                  <input id="val-end" type="date" class="field" [(ngModel)]="valorizacionForm.periodo_fin" />
+                </div>
+                <div>
+                  <label class="label" for="val-advance">Adelanto (%)</label>
+                  <input id="val-advance" type="number" min="0" max="100" step="0.01" class="field" [(ngModel)]="valorizacionForm.adelanto_pct" />
+                </div>
+                <div>
+                  <label class="label" for="val-retention">Retención (%)</label>
+                  <input id="val-retention" type="number" min="0" max="100" step="0.01" class="field" [(ngModel)]="valorizacionForm.retencion_pct" />
+                </div>
+                <div>
+                  <label class="label" for="val-igv">IGV (%)</label>
+                  <input id="val-igv" type="number" min="0" max="100" step="0.01" class="field" [(ngModel)]="valorizacionForm.igv_pct" />
+                </div>
+                <div class="sm:col-span-2 xl:col-span-5 flex justify-end">
+                  <button type="button" class="btn-primary" [disabled]="busy() === 'valorizacion'" (click)="generateValorizacion()">
+                    {{ busy() === 'valorizacion' ? 'Generando...' : 'Generar desde metrados' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          @for (valorizacion of valorizaciones(); track valorizacion.id) {
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Valorización N° {{ valorizacion.numero }}</h2>
+                  <p class="text-xs text-slate-500">
+                    {{ valorizacion.periodo_inicio }} → {{ valorizacion.periodo_fin }} · avance {{ number(valorizacion.avance_pct) }}%
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <app-chip [tone]="tone(valorizacion.estado)" [label]="label(valorizacion.estado)" />
+                  <app-chip [tone]="tone(valorizacion.cliente_estado)" [label]="'Cliente: ' + label(valorizacion.cliente_estado)" />
+                  @if (permission.canValorizar() && ['BORRADOR', 'OBSERVADO'].includes(valorizacion.estado)) {
+                    <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'valorizacion-' + valorizacion.id" (click)="sendValorizacion(valorizacion)">
+                      Enviar
+                    </button>
+                  }
+                  <button type="button" class="btn-ghost btn-sm" (click)="toggleValorizacion(valorizacion)">
+                    {{ selectedValorizacionId() === valorizacion.id ? 'Ocultar detalle' : 'Ver detalle' }}
+                  </button>
+                </div>
+              </div>
+              <div class="grid gap-3 px-5 pb-5 sm:grid-cols-3 xl:grid-cols-6">
+                <div><p class="text-[11px] text-slate-500">Metrado periodo</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(valorizacion.metrado_valorizado) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Acumulado anterior</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(valorizacion.acumulado_anterior) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Acumulado actual</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(valorizacion.acumulado_actual) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Amortización</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(valorizacion.amortizacion_adelanto) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Retención</p><p class="mt-0.5 font-semibold text-aicNavy">{{ money(valorizacion.retencion) }}</p></div>
+                <div><p class="text-[11px] text-slate-500">Total</p><p class="mt-0.5 text-base font-semibold text-aicTealDeep">{{ money(valorizacion.total) }}</p></div>
+              </div>
+
+              @if (selectedValorizacionId() === valorizacion.id) {
+                <div class="overflow-x-auto border-t border-line">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th class="w-28">Código</th>
+                        <th>Partida</th>
+                        <th class="w-20">Und.</th>
+                        <th class="w-28 text-right">Anterior</th>
+                        <th class="w-28 text-right">Periodo</th>
+                        <th class="w-28 text-right">Acumulado</th>
+                        <th class="w-32 text-right">Monto periodo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (linea of valorizacion.partidas ?? []; track linea.id) {
+                        <tr>
+                          <td class="code">{{ linea.partida?.codigo || '—' }}</td>
+                          <td>{{ linea.partida?.descripcion || 'Partida sin detalle' }}</td>
+                          <td>{{ linea.partida?.unidad || '—' }}</td>
+                          <td class="text-right">{{ number(linea.metrado_anterior) }}</td>
+                          <td class="text-right">{{ number(linea.metrado_periodo) }}</td>
+                          <td class="text-right">{{ number(linea.metrado_acumulado) }}</td>
+                          <td class="text-right font-medium">{{ money(linea.monto_periodo) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          } @empty {
+            <section class="panel px-6 py-10 text-center">
+              <p class="text-sm font-medium text-aicNavy">Aún no hay valorizaciones.</p>
+              <p class="mt-1 text-sm text-slate-500">Registra metrados en los partes diarios y genera la primera valorización.</p>
+            </section>
+          }
+        </section>
+      }
+
+      @case ('calidad') {
+        <section class="rise grid gap-4 xl:grid-cols-2" style="--i: 3">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Protocolos de calidad</h2>
+                <p class="text-xs text-slate-500">{{ protocolos().length }} protocolo(s)</p>
+              </div>
+              @if (permission.canCalidad()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="showProtocoloForm.set(!showProtocoloForm())">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  Nuevo
+                </button>
+              }
+            </div>
+            @if (showProtocoloForm()) {
+              <div class="grid gap-3 border-b border-line px-5 pb-4 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="cal-code">Código</label>
+                  <input id="cal-code" class="field" [(ngModel)]="protocoloForm.codigo" />
+                </div>
+                <div>
+                  <label class="label" for="cal-date">Fecha</label>
+                  <input id="cal-date" type="date" class="field" [(ngModel)]="protocoloForm.fecha" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="cal-name">Nombre</label>
+                  <input id="cal-name" class="field" [(ngModel)]="protocoloForm.nombre" />
+                </div>
+                <div>
+                  <label class="label" for="cal-state">Estado</label>
+                  <select id="cal-state" class="field" [(ngModel)]="protocoloForm.estado">
+                    @for (estado of ['PENDIENTE', 'EN_PROCESO', 'CONFORME', 'NO_CONFORME', 'CERRADO']; track estado) {
+                      <option [value]="estado">{{ label(estado) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="cal-obs">Observación</label>
+                  <input id="cal-obs" class="field" [(ngModel)]="protocoloForm.observacion" />
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'protocolo'" (click)="createProtocolo()">Registrar</button>
+                </div>
+              </div>
+            }
+            <div class="space-y-2 px-5 pb-5 pt-4">
+              @for (protocolo of protocolos(); track protocolo.id) {
+                <article class="rounded-lg border border-line px-3 py-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-medium text-aicNavy">{{ protocolo.codigo ? protocolo.codigo + ' · ' : '' }}{{ protocolo.nombre }}</p>
+                      <p class="text-[11px] text-slate-500">{{ protocolo.fecha }} · {{ protocolo.responsable?.full_name || 'Sin responsable' }}</p>
+                    </div>
+                    <app-chip [tone]="tone(protocolo.estado)" [label]="label(protocolo.estado)" />
+                  </div>
+                  @if (protocolo.observacion) { <p class="mt-1 text-xs text-slate-500">{{ protocolo.observacion }}</p> }
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Sin protocolos registrados.</p>
+              }
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">No conformidades</h2>
+                <p class="text-xs text-slate-500">{{ noConformidades().length }} registro(s)</p>
+              </div>
+              @if (permission.canCalidad()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="showNcForm.set(!showNcForm())">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  Nueva
+                </button>
+              }
+            </div>
+            @if (showNcForm()) {
+              <div class="grid gap-3 border-b border-line px-5 pb-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                  <label class="label" for="nc-desc">Descripción</label>
+                  <textarea id="nc-desc" class="field min-h-20" [(ngModel)]="ncForm.descripcion"></textarea>
+                </div>
+                <div>
+                  <label class="label" for="nc-date">Fecha</label>
+                  <input id="nc-date" type="date" class="field" [(ngModel)]="ncForm.fecha" />
+                </div>
+                <div>
+                  <label class="label" for="nc-state">Estado</label>
+                  <select id="nc-state" class="field" [(ngModel)]="ncForm.estado">
+                    @for (estado of ['ABIERTA', 'EN_TRATAMIENTO', 'CERRADA']; track estado) {
+                      <option [value]="estado">{{ label(estado) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="nc-action">Acción correctiva</label>
+                  <input id="nc-action" class="field" [(ngModel)]="ncForm.accion_correctiva" />
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'nc'" (click)="createNoConformidad()">Registrar</button>
+                </div>
+              </div>
+            }
+            <div class="space-y-2 px-5 pb-5 pt-4">
+              @for (nc of noConformidades(); track nc.id) {
+                <article class="rounded-lg border border-line px-3 py-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-medium text-aicNavy">{{ nc.codigo ? nc.codigo + ' · ' : '' }}{{ nc.descripcion }}</p>
+                      <p class="text-[11px] text-slate-500">{{ nc.fecha }}</p>
+                    </div>
+                    <app-chip [tone]="tone(nc.estado)" [label]="label(nc.estado)" />
+                  </div>
+                  @if (nc.accion_correctiva) { <p class="mt-1 text-xs text-slate-500">{{ nc.accion_correctiva }}</p> }
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Sin no conformidades registradas.</p>
+              }
+            </div>
+          </section>
+        </section>
+      }
+
+      @case ('ssoma') {
+        <section class="rise grid gap-4 xl:grid-cols-3" style="--i: 3">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Charlas de seguridad</h2>
+                <p class="text-xs text-slate-500">{{ charlas().length }} charla(s)</p>
+              </div>
+              @if (permission.canSsoma()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="showCharlaForm.set(!showCharlaForm())">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  Nueva
+                </button>
+              }
+            </div>
+            @if (showCharlaForm()) {
+              <div class="space-y-3 border-b border-line px-5 pb-4">
+                <div>
+                  <label class="label" for="charla-date">Fecha</label>
+                  <input id="charla-date" type="date" class="field" [(ngModel)]="charlaForm.fecha" />
+                </div>
+                <div>
+                  <label class="label" for="charla-topic">Tema</label>
+                  <input id="charla-topic" class="field" [(ngModel)]="charlaForm.tema" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="label" for="charla-speaker">Expositor</label>
+                    <input id="charla-speaker" class="field" [(ngModel)]="charlaForm.expositor" />
+                  </div>
+                  <div>
+                    <label class="label" for="charla-minutes">Minutos</label>
+                    <input id="charla-minutes" type="number" min="0" class="field" [(ngModel)]="charlaForm.duracion_min" />
+                  </div>
+                </div>
+                <div>
+                  <label class="label" for="charla-obs">Observación</label>
+                  <input id="charla-obs" class="field" [(ngModel)]="charlaForm.observacion" />
+                </div>
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'charla'" (click)="createCharla()">Registrar</button>
+              </div>
+            }
+            <div class="space-y-2 px-5 pb-5 pt-4">
+              @for (charla of charlas(); track charla.id) {
+                <article class="rounded-lg border border-line px-3 py-2.5">
+                  <p class="text-sm font-medium text-aicNavy">{{ charla.tema }}</p>
+                  <p class="text-[11px] text-slate-500">{{ charla.fecha }} · {{ charla.duracion_min }} min · {{ charla.expositor || 'Sin expositor' }}</p>
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Sin charlas registradas.</p>
+              }
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Inspecciones</h2>
+                <p class="text-xs text-slate-500">{{ inspecciones().length }} inspección(es)</p>
+              </div>
+              @if (permission.canSsoma()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="showInspeccionForm.set(!showInspeccionForm())">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  Nueva
+                </button>
+              }
+            </div>
+            @if (showInspeccionForm()) {
+              <div class="space-y-3 border-b border-line px-5 pb-4">
+                <div>
+                  <label class="label" for="insp-date">Fecha</label>
+                  <input id="insp-date" type="date" class="field" [(ngModel)]="inspeccionForm.fecha" />
+                </div>
+                <div>
+                  <label class="label" for="insp-type">Tipo</label>
+                  <input id="insp-type" class="field" [(ngModel)]="inspeccionForm.tipo" />
+                </div>
+                <div>
+                  <label class="label" for="insp-area">Área</label>
+                  <input id="insp-area" class="field" [(ngModel)]="inspeccionForm.area" />
+                </div>
+                <div>
+                  <label class="label" for="insp-findings">Hallazgos</label>
+                  <input id="insp-findings" class="field" [(ngModel)]="inspeccionForm.hallazgos" />
+                </div>
+                <div>
+                  <label class="label" for="insp-state">Estado</label>
+                  <select id="insp-state" class="field" [(ngModel)]="inspeccionForm.estado">
+                    @for (estado of ['ABIERTA', 'EN_TRATAMIENTO', 'CERRADA']; track estado) {
+                      <option [value]="estado">{{ label(estado) }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="insp-owner">Responsable</label>
+                  <input id="insp-owner" class="field" [(ngModel)]="inspeccionForm.responsable" />
+                </div>
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'inspeccion'" (click)="createInspeccion()">Registrar</button>
+              </div>
+            }
+            <div class="space-y-2 px-5 pb-5 pt-4">
+              @for (inspeccion of inspecciones(); track inspeccion.id) {
+                <article class="rounded-lg border border-line px-3 py-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-medium text-aicNavy">{{ inspeccion.tipo }}</p>
+                      <p class="text-[11px] text-slate-500">{{ inspeccion.fecha }} · {{ inspeccion.area || 'Sin área' }}</p>
+                    </div>
+                    <app-chip [tone]="tone(inspeccion.estado)" [label]="label(inspeccion.estado)" />
+                  </div>
+                  @if (inspeccion.hallazgos) { <p class="mt-1 text-xs text-slate-500">{{ inspeccion.hallazgos }}</p> }
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Sin inspecciones registradas.</p>
+              }
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Incidentes</h2>
+                <p class="text-xs text-slate-500">{{ incidentes().length }} registro(s)</p>
+              </div>
+              @if (permission.canSsoma()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="showIncidenteForm.set(!showIncidenteForm())">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  Nuevo
+                </button>
+              }
+            </div>
+            @if (showIncidenteForm()) {
+              <div class="space-y-3 border-b border-line px-5 pb-4">
+                <div>
+                  <label class="label" for="inc-date">Fecha</label>
+                  <input id="inc-date" type="date" class="field" [(ngModel)]="incidenteForm.fecha" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="label" for="inc-type">Tipo</label>
+                    <select id="inc-type" class="field" [(ngModel)]="incidenteForm.tipo">
+                      @for (tipo of incidenteTipos; track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+                    </select>
+                  </div>
+                  <div>
+                    <label class="label" for="inc-level">Gravedad</label>
+                    <select id="inc-level" class="field" [(ngModel)]="incidenteForm.gravedad">
+                      @for (gravedad of gravedades; track gravedad) { <option [value]="gravedad">{{ gravedad }}</option> }
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="label" for="inc-desc">Descripción</label>
+                  <textarea id="inc-desc" class="field min-h-20" [(ngModel)]="incidenteForm.descripcion"></textarea>
+                </div>
+                <div>
+                  <label class="label" for="inc-state">Estado</label>
+                  <select id="inc-state" class="field" [(ngModel)]="incidenteForm.estado">
+                    @for (estado of ['ABIERTO', 'INVESTIGACION', 'CERRADO']; track estado) {
+                      <option [value]="estado">{{ label(estado) }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="inc-action">Acción correctiva</label>
+                  <input id="inc-action" class="field" [(ngModel)]="incidenteForm.accion_correctiva" />
+                </div>
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'incidente'" (click)="createIncidente()">Registrar</button>
+              </div>
+            }
+            <div class="space-y-2 px-5 pb-5 pt-4">
+              @for (incidente of incidentes(); track incidente.id) {
+                <article class="rounded-lg border border-line px-3 py-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-medium text-aicNavy">{{ incidente.tipo }} · {{ incidente.gravedad }}</p>
+                      <p class="text-[11px] text-slate-500">{{ incidente.fecha }}</p>
+                    </div>
+                    <app-chip [tone]="tone(incidente.estado)" [label]="label(incidente.estado)" />
+                  </div>
+                  <p class="mt-1 text-xs text-slate-600">{{ incidente.descripcion }}</p>
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Sin incidentes registrados.</p>
+              }
+            </div>
+          </section>
+        </section>
+      }
+
+      @case ('requerimientos') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-500">{{ requerimientos().length }} requerimiento(s) de obra.</p>
+            @if (permission.canRequerimiento()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showReqForm.set(!showReqForm())">
+                <mat-icon class="!h-4 !w-4 !text-base">add_shopping_cart</mat-icon>
+                Nuevo requerimiento
+              </button>
+            }
+          </div>
+
+          @if (showReqForm()) {
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Nuevo requerimiento</h2></div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="req-desc">Descripción</label>
+                  <input id="req-desc" class="field" [(ngModel)]="reqForm.descripcion" placeholder="Qué se necesita y para qué partida" />
+                </div>
+                <div>
+                  <label class="label" for="req-material">Material / servicio</label>
+                  <input id="req-material" class="field" [(ngModel)]="reqForm.material" />
+                </div>
+                <div>
+                  <label class="label" for="req-unit">Unidad</label>
+                  <input id="req-unit" class="field" [(ngModel)]="reqForm.unidad" placeholder="UND, M3, KG..." />
+                </div>
+                <div>
+                  <label class="label" for="req-qty">Cantidad</label>
+                  <input id="req-qty" type="number" min="0.0001" step="0.0001" class="field" [(ngModel)]="reqForm.cantidad" />
+                </div>
+                <div>
+                  <label class="label" for="req-date">Fecha requerida</label>
+                  <input id="req-date" type="date" class="field" [(ngModel)]="reqForm.fecha_requerida" />
+                </div>
+                <div>
+                  <label class="label" for="req-priority">Prioridad</label>
+                  <select id="req-priority" class="field" [(ngModel)]="reqForm.prioridad">
+                    @for (prioridad of prioridades; track prioridad) { <option [value]="prioridad">{{ label(prioridad) }}</option> }
+                  </select>
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'requerimiento'" (click)="createRequerimiento()">
+                    {{ busy() === 'requerimiento' ? 'Guardando...' : 'Registrar' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <section class="panel overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th class="w-28">Código</th>
+                    <th>Descripción</th>
+                    <th class="w-28">Material</th>
+                    <th class="w-24">Cantidad</th>
+                    <th class="w-28">Requerida</th>
+                    <th class="w-24">Prioridad</th>
+                    <th class="w-28">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (requerimiento of requerimientos(); track requerimiento.id) {
+                    <tr>
+                      <td class="code">{{ requerimiento.codigo || 'Pendiente' }}</td>
+                      <td>{{ requerimiento.descripcion }}</td>
+                      <td>{{ requerimiento.material || '—' }}</td>
+                      <td>{{ number(requerimiento.cantidad) }} {{ requerimiento.unidad || '' }}</td>
+                      <td>{{ requerimiento.fecha_requerida || '—' }}</td>
+                      <td><app-chip [tone]="tone(requerimiento.prioridad)" [label]="label(requerimiento.prioridad)" /></td>
+                      <td><app-chip [tone]="tone(requerimiento.estado)" [label]="label(requerimiento.estado)" /></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="7" class="text-center text-slate-500">Sin requerimientos registrados.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      }
+
+      @case ('documentos') {
+        <section class="rise grid gap-4 xl:grid-cols-[1fr_1.6fr]" style="--i: 3">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Subir documento</h2>
+                <p class="text-xs text-slate-500">Planos, certificados, actas e informes de la obra.</p>
+              </div>
+            </div>
+            @if (permission.canEdit()) {
+              <div class="space-y-4 px-5 pb-5">
+                <div>
+                  <label class="label" for="doc-file">Archivo</label>
+                  <input id="doc-file" type="file" class="field" (change)="onDocumentFile($event)" />
+                </div>
+                <div>
+                  <label class="label" for="doc-name">Nombre</label>
+                  <input id="doc-name" class="field" [(ngModel)]="documentNombre" placeholder="Nombre visible del documento" />
+                </div>
+                <div>
+                  <label class="label" for="doc-type">Tipo</label>
+                  <select id="doc-type" class="field" [(ngModel)]="documentTipo">
+                    @for (tipo of documentoTipos; track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="doc-desc">Descripción</label>
+                  <textarea id="doc-desc" class="field min-h-20" [(ngModel)]="documentDescripcion"></textarea>
+                </div>
+                <button type="button" class="btn-primary w-full" [disabled]="uploading()" (click)="uploadDocumento()">
+                  <mat-icon class="!h-4 !w-4 !text-base">upload</mat-icon>
+                  {{ uploading() ? 'Subiendo...' : 'Subir documento' }}
+                </button>
+              </div>
+            } @else {
+              <p class="px-5 pb-5 text-sm text-slate-500">No tienes permiso para subir documentos.</p>
+            }
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Documentos de la obra</h2>
+                <p class="text-xs text-slate-500">{{ documentos().length }} archivo(s)</p>
+              </div>
+            </div>
+            <div class="space-y-2 px-5 pb-5">
+              @for (documento of documentos(); track documento.id) {
+                <article class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium text-aicNavy">{{ documento.nombre }}</p>
+                    <p class="text-[11px] text-slate-500">
+                      {{ documento.tipo }} · {{ documento.created_at ? (documento.created_at | date:'short') : 'Sin fecha' }}
+                      @if (documento.descripcion) { · {{ documento.descripcion }} }
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button type="button" class="icon-btn" aria-label="Abrir documento" (click)="openDocumento(documento)">
+                      <mat-icon>open_in_new</mat-icon>
+                    </button>
+                    @if (permission.canEdit()) {
+                      <button type="button" class="icon-btn text-red-600" aria-label="Eliminar documento"
+                              [disabled]="busy() === 'documento-' + documento.id" (click)="deleteDocumento(documento)">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </div>
+                </article>
+              } @empty {
+                <p class="text-sm text-slate-500">Aún no hay documentos cargados.</p>
+              }
+            </div>
+          </section>
+        </section>
+
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Licencias y permisos de obra</h2>
+              <p class="text-xs text-slate-500">Vencimientos visibles para Administración, Residencia y Gerencia.</p>
+            </div>
+            @if (canManageLicencias()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openLicenciaForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nueva licencia
+              </button>
+            }
+          </div>
+
+          @if (showLicenciaForm()) {
+            <div class="grid gap-4 border-b border-line bg-slate-50/60 px-5 py-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="lic-tipo">Tipo</label>
+                <input id="lic-tipo" class="field" [(ngModel)]="licenciaForm.tipo" placeholder="Licencia de edificación" />
+              </div>
+              <div>
+                <label class="label" for="lic-entidad">Entidad</label>
+                <input id="lic-entidad" class="field" [(ngModel)]="licenciaForm.entidad" placeholder="Municipalidad" />
+              </div>
+              <div>
+                <label class="label" for="lic-numero">Número</label>
+                <input id="lic-numero" class="field" [(ngModel)]="licenciaForm.numero" />
+              </div>
+              <div>
+                <label class="label" for="lic-estado">Estado</label>
+                <input id="lic-estado" class="field" [(ngModel)]="licenciaForm.estado" />
+              </div>
+              <div>
+                <label class="label" for="lic-emision">Emisión</label>
+                <input id="lic-emision" type="date" class="field" [(ngModel)]="licenciaForm.fecha_emision" />
+              </div>
+              <div>
+                <label class="label" for="lic-vencimiento">Vencimiento</label>
+                <input id="lic-vencimiento" type="date" class="field" [(ngModel)]="licenciaForm.fecha_vencimiento" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="lic-file">Archivo PDF o imagen</label>
+                <input id="lic-file" type="file" class="field" (change)="onLicenciaFile($event)" />
+              </div>
+              <div class="sm:col-span-2 flex flex-wrap gap-2">
+                <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'licencia'" (click)="saveLicencia()">
+                  {{ busy() === 'licencia' ? 'Guardando...' : 'Guardar licencia' }}
+                </button>
+                <button type="button" class="btn-ghost btn-sm" (click)="showLicenciaForm.set(false)">Cancelar</button>
+              </div>
+            </div>
+          }
+
+          <div class="space-y-2 px-5 py-4">
+            @for (licencia of licencias(); track licencia.id) {
+              <article class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-aicNavy">{{ licencia.tipo }}</p>
+                  <p class="text-[11px] text-slate-500">
+                    {{ licencia.entidad }}{{ licencia.numero ? ' · ' + licencia.numero : '' }}
+                    @if (licencia.fecha_vencimiento) { · vence {{ licencia.fecha_vencimiento }} }
+                    @if (licencia.dias_restantes !== undefined) { · {{ licencia.dias_restantes }} día(s) }
+                  </p>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="chip" [class.chip-ok]="licencia.nivel_alerta === 'VIGENTE'" [class.chip-warn]="licencia.nivel_alerta === 'MEDIO' || licencia.nivel_alerta === 'ALTO'" [class.chip-bad]="licencia.nivel_alerta === 'CRITICO' || licencia.nivel_alerta === 'VENCIDO'">
+                    {{ licencia.estado }}
+                  </span>
+                  @if (licencia.storage_path) {
+                    <button type="button" class="icon-btn" aria-label="Ver licencia" (click)="openLicencia(licencia)">
+                      <mat-icon>visibility</mat-icon>
+                    </button>
+                  }
+                  @if (canManageLicencias()) {
+                    <button type="button" class="icon-btn text-red-600" aria-label="Eliminar licencia" (click)="deleteLicencia(licencia)">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <p class="text-sm text-slate-500">Aún no hay licencias registradas.</p>
+            }
+          </div>
+        </section>
+      }
+
+      @case ('subcontratos') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="panel-title">Subcontratos de la obra</h2>
+              <p class="text-xs text-slate-500">Las valorizaciones aprobadas generan costo de obra y cuenta por pagar.</p>
+            </div>
+            @if (canManageSubcontratos()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openSubcontratoForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nuevo subcontrato
+              </button>
+            }
+          </div>
+
+          @if (showSubcontratoForm()) {
+            <section class="panel">
+              <div class="panel-head"><h3 class="panel-title">Nuevo subcontrato</h3></div>
+              <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+                <div><label class="label" for="sub-codigo">Código</label><input id="sub-codigo" class="field" [(ngModel)]="subcontratoForm.codigo" placeholder="SUB-001" /></div>
+                <div>
+                  <label class="label" for="sub-proveedor">Proveedor</label>
+                  <select id="sub-proveedor" class="field" [(ngModel)]="subcontratoForm.proveedor_id">
+                    <option value="">Selecciona proveedor</option>
+                    @for (proveedor of proveedores(); track proveedor.id) { <option [value]="proveedor.id">{{ proveedor.razon_social }}</option> }
+                  </select>
+                </div>
+                <div class="sm:col-span-2"><label class="label" for="sub-desc">Descripción</label><input id="sub-desc" class="field" [(ngModel)]="subcontratoForm.descripcion" /></div>
+                <div><label class="label" for="sub-monto">Monto del contrato</label><input id="sub-monto" type="number" min="0" step="0.01" class="field" [(ngModel)]="subcontratoForm.monto_contrato" /></div>
+                <div><label class="label" for="sub-moneda">Moneda</label><select id="sub-moneda" class="field" [(ngModel)]="subcontratoForm.moneda"><option value="PEN">PEN</option><option value="USD">USD</option></select></div>
+                <div><label class="label" for="sub-inicio">Inicio</label><input id="sub-inicio" type="date" class="field" [(ngModel)]="subcontratoForm.fecha_inicio" /></div>
+                <div><label class="label" for="sub-fin">Fin</label><input id="sub-fin" type="date" class="field" [(ngModel)]="subcontratoForm.fecha_fin" /></div>
+                <div><label class="label" for="sub-adelanto">Adelanto</label><input id="sub-adelanto" type="number" min="0" step="0.01" class="field" [(ngModel)]="subcontratoForm.adelanto_monto" /></div>
+                <div><label class="label" for="sub-retencion">Retención (%)</label><input id="sub-retencion" type="number" min="0" step="0.01" class="field" [(ngModel)]="subcontratoForm.retencion_pct" /></div>
+                <div class="sm:col-span-2 flex flex-wrap gap-2">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'subcontrato'" (click)="createSubcontrato()">
+                    {{ busy() === 'subcontrato' ? 'Guardando...' : 'Guardar subcontrato' }}
+                  </button>
+                  <button type="button" class="btn-ghost btn-sm" (click)="showSubcontratoForm.set(false)">Cancelar</button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <div class="grid gap-4 xl:grid-cols-[0.8fr_1.4fr]">
+            <section class="panel">
+              <div class="panel-head"><h3 class="panel-title">Contratos</h3></div>
+              <div class="space-y-2 px-5 pb-5">
+                @for (sub of subcontratos(); track sub.id) {
+                  <button type="button" class="w-full rounded-lg border px-3 py-2.5 text-left transition"
+                          [class]="selectedSubcontrato()!.id === sub.id ? 'border-aicTeal bg-teal-50/50' : 'border-line hover:bg-slate-50'"
+                          (click)="selectSubcontrato(sub)">
+                    <p class="text-sm font-medium text-aicNavy">{{ sub.codigo }} · {{ sub.proveedor?.razon_social || 'Proveedor' }}</p>
+                    <p class="mt-0.5 line-clamp-1 text-xs text-slate-500">{{ sub.descripcion }}</p>
+                    <p class="mt-1 text-xs text-slate-400">{{ money(sub.monto_contrato) }} · {{ label(sub.estado) }}</p>
+                  </button>
+                } @empty {
+                  <p class="text-sm text-slate-500">Aún no hay subcontratos.</p>
+                }
+              </div>
+            </section>
+
+            @if (selectedSubcontrato(); as sub) {
+              <div class="space-y-4">
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">{{ sub.codigo }}</h3>
+                      <p class="text-xs text-slate-500">{{ sub.proveedor?.razon_social }} · {{ money(sub.monto_contrato, sub.moneda) }}</p>
+                    </div>
+                    @if (canManageSubcontratos()) {
+                      <button type="button" class="btn-ghost btn-sm" (click)="showPartidaSubForm.set(!showPartidaSubForm())">Agregar partida</button>
+                    }
+                  </div>
+                  @if (showPartidaSubForm()) {
+                    <div class="grid gap-3 border-b border-line bg-slate-50/60 px-5 py-4 sm:grid-cols-2">
+                      <div class="sm:col-span-2"><label class="label" for="partida-desc">Descripción</label><input id="partida-desc" class="field" [(ngModel)]="partidaSubForm.descripcion" /></div>
+                      <div><label class="label" for="partida-unidad">Unidad</label><input id="partida-unidad" class="field" [(ngModel)]="partidaSubForm.unidad" placeholder="m2" /></div>
+                      <div><label class="label" for="partida-metrado">Metrado</label><input id="partida-metrado" type="number" min="0" step="0.01" class="field" [(ngModel)]="partidaSubForm.metrado" /></div>
+                      <div><label class="label" for="partida-precio">Precio unitario</label><input id="partida-precio" type="number" min="0" step="0.01" class="field" [(ngModel)]="partidaSubForm.precio_unitario" /></div>
+                      <div class="flex items-end"><button type="button" class="btn-primary btn-sm w-full" (click)="addPartidaSubcontrato()">Agregar</button></div>
+                    </div>
+                  }
+                  <div class="space-y-2 px-5 py-4">
+                    @for (partida of sub.partidas ?? []; track partida.id) {
+                      <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                        <span class="min-w-0"><span class="font-medium text-aicNavy">{{ partida.descripcion }}</span><span class="ml-1 text-xs text-slate-400">{{ partida.metrado }} {{ partida.unidad }} × {{ money(partida.precio_unitario) }}</span></span>
+                        <span class="font-semibold text-aicNavy">{{ money(partida.monto) }}</span>
+                      </div>
+                    } @empty {
+                      <p class="text-sm text-slate-500">Sin partidas registradas.</p>
+                    }
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <h3 class="panel-title">Valorizaciones</h3>
+                      <p class="text-xs text-slate-500">Elaboradas por Residencia y aprobadas por Gerencia.</p>
+                    </div>
+                    <button type="button" class="btn-primary btn-sm" (click)="showValorizacionSubForm.set(!showValorizacionSubForm())">Nueva valorización</button>
+                  </div>
+                  @if (showValorizacionSubForm()) {
+                    <div class="grid gap-3 border-b border-line bg-slate-50/60 px-5 py-4 sm:grid-cols-2">
+                      <div><label class="label" for="val-inicio">Periodo desde</label><input id="val-inicio" type="date" class="field" [(ngModel)]="valorizacionSubForm.periodo_inicio" /></div>
+                      <div><label class="label" for="val-fin">Periodo hasta</label><input id="val-fin" type="date" class="field" [(ngModel)]="valorizacionSubForm.periodo_fin" /></div>
+                      <div><label class="label" for="val-igv">IGV (%)</label><input id="val-igv" type="number" min="0" step="0.01" class="field" [(ngModel)]="valorizacionSubForm.igv_pct" /></div>
+                      <div><label class="label" for="val-amort">Amortización adelanto</label><input id="val-amort" type="number" min="0" step="0.01" class="field" [(ngModel)]="valorizacionSubForm.amortizacion_adelanto" /></div>
+                      <div class="sm:col-span-2 flex gap-2">
+                        <button type="button" class="btn-primary btn-sm" (click)="createValorizacionSub()">Crear valorización</button>
+                        <button type="button" class="btn-ghost btn-sm" (click)="showValorizacionSubForm.set(false)">Cancelar</button>
+                      </div>
+                    </div>
+                  }
+
+                  <div class="space-y-2 px-5 py-4">
+                    @for (val of sub.valorizaciones ?? []; track val.id) {
+                      <button type="button" class="w-full rounded-lg border px-3 py-2.5 text-left transition"
+                              [class]="selectedValorizacionSub()?.id === val.id ? 'border-aicTeal bg-teal-50/40' : 'border-line hover:bg-slate-50'"
+                              (click)="selectedValorizacionSubId.set(val.id)">
+                        <span class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-sm font-medium text-aicNavy">Valorización N° {{ val.numero }} · {{ val.periodo_inicio }} al {{ val.periodo_fin }}</span>
+                          <span class="chip" [class.chip-ok]="val.estado === 'APROBADO'" [class.chip-warn]="val.estado === 'EN_REVISION' || val.estado === 'OBSERVADO'">{{ label(val.estado) }}</span>
+                        </span>
+                        <span class="mt-1 block text-xs text-slate-500">Neto a pagar {{ money(val.neto_pagar, val.moneda) }} · IGV {{ money(val.igv, val.moneda) }}</span>
+                      </button>
+                    } @empty {
+                      <p class="text-sm text-slate-500">Sin valorizaciones.</p>
+                    }
+                  </div>
+
+                  @if (selectedValorizacionSub(); as val) {
+                    <div class="border-t border-line px-5 py-4">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-semibold text-aicNavy">Detalle de valorización N° {{ val.numero }}</p>
+                        <div class="flex flex-wrap gap-2">
+                          @if (val.estado === 'BORRADOR') {
+                            <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'valorizacion-sub-' + val.id" (click)="sendValorizacionSub(val)">Enviar a aprobación</button>
+                          }
+                          @if (val.estado === 'EN_REVISION' && canApprove()) {
+                            <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'valorizacion-sub-' + val.id" (click)="approveValorizacionSub(val)">Aprobar</button>
+                            <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'valorizacion-sub-' + val.id" (click)="observeValorizacionSub(val)">Observar</button>
+                          }
+                        </div>
+                      </div>
+                      <div class="mt-3 space-y-2">
+                        @for (linea of val.partidas ?? []; track linea.id) {
+                          <div class="flex items-center justify-between gap-3 rounded bg-slate-50 px-3 py-2 text-sm">
+                            <span>{{ linea.descripcion }} · {{ linea.metrado_periodo }} {{ linea.unidad }}</span>
+                            <span class="font-medium">{{ money(linea.monto_periodo, val.moneda) }}</span>
+                          </div>
+                        } @empty {
+                          <p class="text-sm text-slate-500">Agrega metrados del periodo.</p>
+                        }
+                      </div>
+                      @if (val.estado === 'BORRADOR') {
+                        <div class="mt-3 grid gap-2 rounded-lg border border-line bg-slate-50/60 p-3 sm:grid-cols-[1fr_140px_auto]">
+                          <select class="field" [(ngModel)]="valorizacionPartidaForm.subcontrato_partida_id">
+                            <option value="">Partida del subcontrato</option>
+                            @for (partida of sub.partidas ?? []; track partida.id) { <option [value]="partida.id">{{ partida.descripcion }}</option> }
+                          </select>
+                          <input type="number" min="0" step="0.01" class="field" placeholder="Metrado periodo" [(ngModel)]="valorizacionPartidaForm.metrado_periodo" />
+                          <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'valorizacion-partida'" (click)="addValorizacionPartida()">Agregar metrado</button>
+                        </div>
+                      }
+                    </div>
+                  }
+                </section>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @case ('cierre') {
+        <section class="rise space-y-4" style="--i: 3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="panel-title">Cierre de obra</h2>
+              <p class="text-xs text-slate-500">Actas, observaciones, liquidación final y devolución del fondo de garantía.</p>
+            </div>
+            @if (canManageCierre()) {
+              <button type="button" class="btn-primary btn-sm" (click)="openActaForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Nueva acta
+              </button>
+            }
+          </div>
+
+          @if (showActaForm()) {
+            <section class="panel">
+              <div class="panel-head"><h3 class="panel-title">Registrar acta</h3></div>
+              <div class="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="acta-tipo">Tipo</label>
+                  <select id="acta-tipo" class="field" [(ngModel)]="actaForm.tipo">
+                    <option value="ACTA_TERMINACION">Acta de terminación</option>
+                    <option value="ACTA_RECEPCION">Acta de recepción</option>
+                  </select>
+                </div>
+                <div><label class="label" for="acta-fecha">Fecha</label><input id="acta-fecha" type="date" class="field" [(ngModel)]="actaForm.fecha" /></div>
+                <div class="sm:col-span-2"><label class="label" for="acta-desc">Descripción</label><textarea id="acta-desc" rows="2" class="field" [(ngModel)]="actaForm.descripcion"></textarea></div>
+                <div class="sm:col-span-2"><label class="label" for="acta-file">Archivo</label><input id="acta-file" type="file" class="field" (change)="onActaFile($event)" /></div>
+                <div class="sm:col-span-2 flex gap-2">
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'acta'" (click)="createActa()">Guardar acta</button>
+                  <button type="button" class="btn-ghost btn-sm" (click)="showActaForm.set(false)">Cancelar</button>
+                </div>
+              </div>
+            </section>
+          }
+
+          <div class="grid gap-4 xl:grid-cols-2">
+            <section class="panel">
+              <div class="panel-head"><h3 class="panel-title">Actas y observaciones</h3></div>
+              <div class="space-y-3 px-5 pb-5">
+                @for (acta of actas(); track acta.id) {
+                  <article class="rounded-lg border border-line px-3 py-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p class="text-sm font-medium text-aicNavy">{{ acta.tipo === 'ACTA_TERMINACION' ? 'Acta de terminación' : 'Acta de recepción' }}</p>
+                        <p class="text-xs text-slate-500">{{ acta.fecha }} · {{ label(acta.estado) }}</p>
+                      </div>
+                      <button type="button" class="btn-ghost btn-sm" (click)="showObservacionForm.set(true)">Agregar observación</button>
+                    </div>
+                    @if (acta.descripcion) { <p class="mt-1 text-sm text-slate-600">{{ acta.descripcion }}</p> }
+                    <div class="mt-2 space-y-1">
+                      @for (obs of acta.observaciones ?? []; track obs.id) {
+                        <label class="flex items-start gap-2 rounded bg-slate-50 px-2 py-1.5 text-sm">
+                          <input type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-aicTeal" [checked]="obs.levantada" (change)="toggleObservacion(obs)" />
+                          <span [class.line-through]="obs.levantada" [class.text-slate-400]="obs.levantada">{{ obs.descripcion }}<span class="block text-[11px] text-slate-400">{{ obs.ubicacion || 'Sin ubicación' }}{{ obs.fecha_compromiso ? ' · compromiso ' + obs.fecha_compromiso : '' }}</span></span>
+                        </label>
+                      } @empty {
+                        <p class="text-xs text-slate-400">Sin observaciones.</p>
+                      }
+                    </div>
+                    @if (showObservacionForm()) {
+                      <div class="mt-2 grid gap-2 rounded border border-line p-2 sm:grid-cols-2">
+                        <input class="field sm:col-span-2" placeholder="Descripción de la observación" [(ngModel)]="observacionForm.descripcion" />
+                        <input class="field" placeholder="Ubicación" [(ngModel)]="observacionForm.ubicacion" />
+                        <input class="field" type="date" [(ngModel)]="observacionForm.fecha_compromiso" />
+                        <div class="sm:col-span-2 flex gap-2">
+                          <button type="button" class="btn-primary btn-sm" (click)="addObservacion(acta)">Guardar</button>
+                          <button type="button" class="btn-ghost btn-sm" (click)="showObservacionForm.set(false)">Cancelar</button>
+                        </div>
+                      </div>
+                    }
+                  </article>
+                } @empty {
+                  <p class="text-sm text-slate-500">Aún no hay actas.</p>
+                }
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="panel-title">Liquidación final</h3>
+                  <p class="text-xs text-slate-500">Debe estar aprobada antes de cerrar la obra.</p>
+                </div>
+                @if (liquidacion(); as liq) {
+                  <span class="chip" [class.chip-ok]="liq.estado === 'APROBADO' || liq.estado === 'PUBLICADO'" [class.chip-warn]="liq.estado === 'EN_REVISION' || liq.estado === 'OBSERVADO'">{{ label(liq.estado) }}</span>
+                }
+              </div>
+              @if (!showLiquidacionForm()) {
+                @if (liquidacion(); as liq) {
+                  <dl class="space-y-2 px-5 pb-5 text-sm">
+                    <div class="flex justify-between"><dt class="text-slate-500">Monto del contrato</dt><dd class="font-medium">{{ money(liq.monto_contrato) }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-500">Monto final</dt><dd class="font-medium">{{ money(liq.monto_final) }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-500">Total valorizado</dt><dd class="font-medium">{{ money(liq.total_valorizado) }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-500">Penalidades</dt><dd class="font-medium">{{ money(liq.penalidades) }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-500">Fondo de garantía</dt><dd class="font-medium">{{ money(liq.fondo_garantia) }}</dd></div>
+                    <div class="flex justify-between border-t border-line pt-2"><dt class="font-medium text-aicNavy">Saldo final</dt><dd class="font-semibold text-aicNavy">{{ money(liq.saldo_final) }}</dd></div>
+                  </dl>
+                  <div class="flex flex-wrap gap-2 px-5 pb-5">
+                    @if (canManageCierre() && liq.estado === 'BORRADOR') {
+                      <button type="button" class="btn-ghost btn-sm" (click)="showLiquidacionForm.set(true)">Editar</button>
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'liquidacion-enviar'" (click)="submitLiquidacion()">Enviar a aprobación</button>
+                    }
+                    @if (canApprove() && (liq.estado === 'APROBADO' || liq.estado === 'PUBLICADO')) {
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'cerrar-obra'" (click)="cerrarObra()">Cerrar obra</button>
+                    }
+                  </div>
+                } @else {
+                  <div class="px-5 pb-5">
+                    <p class="text-sm text-slate-500">Aún no se ha registrado la liquidación final.</p>
+                    @if (canManageCierre()) {
+                      <button type="button" class="btn-primary btn-sm mt-3" (click)="showLiquidacionForm.set(true)">Crear liquidación</button>
+                    }
+                  </div>
+                }
+              } @else {
+                <div class="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+                  <div><label class="label" for="liq-contrato">Monto del contrato</label><input id="liq-contrato" type="number" class="field" [(ngModel)]="liquidacionForm.monto_contrato" /></div>
+                  <div><label class="label" for="liq-final">Monto final</label><input id="liq-final" type="number" class="field" [(ngModel)]="liquidacionForm.monto_final" /></div>
+                  <div><label class="label" for="liq-valorizado">Total valorizado</label><input id="liq-valorizado" type="number" class="field" [(ngModel)]="liquidacionForm.total_valorizado" /></div>
+                  <div><label class="label" for="liq-adelantos">Adelantos amortizados</label><input id="liq-adelantos" type="number" class="field" [(ngModel)]="liquidacionForm.adelantos_amortizados" /></div>
+                  <div><label class="label" for="liq-penal">Penalidades</label><input id="liq-penal" type="number" class="field" [(ngModel)]="liquidacionForm.penalidades" /></div>
+                  <div><label class="label" for="liq-fondo">Fondo de garantía</label><input id="liq-fondo" type="number" class="field" [(ngModel)]="liquidacionForm.fondo_garantia" /></div>
+                  <div class="sm:col-span-2"><label class="label" for="liq-obs">Observación</label><textarea id="liq-obs" rows="2" class="field" [(ngModel)]="liquidacionForm.observacion"></textarea></div>
+                  <div class="sm:col-span-2 flex gap-2">
+                    <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'liquidacion'" (click)="saveLiquidacion()">Guardar liquidación</button>
+                    <button type="button" class="btn-ghost btn-sm" (click)="showLiquidacionForm.set(false)">Cancelar</button>
+                  </div>
+                </div>
+              }
+            </section>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

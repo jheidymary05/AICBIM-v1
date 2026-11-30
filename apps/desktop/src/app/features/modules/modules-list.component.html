@@ -1,0 +1,210 @@
+<div class="space-y-6">
+  <section class="panel rise overflow-hidden border-aicNavy/10">
+    <div class="grid lg:grid-cols-[1.7fr_1fr]">
+      <div class="grid-paper relative overflow-hidden bg-aicNavy px-6 py-6 text-white sm:px-8">
+        <span class="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[18px] border-white/5" aria-hidden="true"></span>
+        <p class="code relative !text-aicTealSoft">MAPA DEL SISTEMA</p>
+        <h1 class="relative mt-1 text-2xl font-semibold sm:text-3xl">Módulos</h1>
+        <p class="relative mt-2 max-w-xl text-sm text-white/65">
+          Estado real de cada área: lo que ya se puede usar, lo que está a medias y lo que sigue en el plan.
+        </p>
+
+        <div class="relative mt-5 flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/80">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            {{ counts().operativo }} operativos
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/80">
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            {{ counts().parcial }} parciales
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/80">
+            <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+            {{ counts().planificado }} planificados
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-5 bg-white px-6 py-6">
+        <div class="relative grid h-28 w-28 shrink-0 place-items-center rounded-full" [style.background]="coverageRing()">
+          <div class="grid h-[88px] w-[88px] place-items-center rounded-full bg-white text-center">
+            <div>
+              <p class="figure text-2xl">{{ capabilities().pct }}%</p>
+              <p class="text-[10px] font-medium uppercase tracking-wide text-slate-400">capacidades</p>
+            </div>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-aicNavy">{{ withScreen }} de {{ total }} módulos con pantalla</p>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500">
+            {{ capabilities().ready }} de {{ capabilities().total }} capacidades listas y
+            {{ capabilities().partial }} a medias. Cada tarjeta separa lo que ya funciona, lo que está
+            a medias y lo que falta.
+          </p>
+          <a routerLink="/dashboard" class="link mt-2 inline-flex items-center gap-1 text-xs">
+            Volver al resumen
+            <mat-icon class="!h-4 !w-4 !text-base">arrow_forward</mat-icon>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rise flex flex-wrap items-center justify-between gap-3" style="--i: 1">
+    <div class="seg" role="tablist" aria-label="Filtrar módulos por estado">
+      @for (f of statusFilters; track f.key) {
+        <button type="button" role="tab" class="seg-item" [class.is-active]="filter() === f.key"
+                [attr.aria-selected]="filter() === f.key" (click)="filter.set(f.key)">
+          {{ f.label }}
+          <span class="seg-count">{{ counts()[f.key] }}</span>
+        </button>
+      }
+    </div>
+    <p class="text-xs text-slate-500">
+      {{ groups().length }} {{ groups().length === 1 ? 'área' : 'áreas' }} visibles
+    </p>
+  </div>
+
+  @for (g of groups(); track g.name; let i = $index) {
+    <section class="rise scroll-mt-24" [id]="g.meta.anchor" [style.--i]="i + 2">
+      <header class="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">{{ g.meta.icon }}</mat-icon>
+          </span>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold text-aicNavy">{{ g.name }}</h2>
+              @if (g.meta.anchor === 'app-clientes') {
+                <span class="chip chip-warn">Canal externo</span>
+              }
+            </div>
+            <p class="text-xs text-slate-500">{{ g.meta.description }}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="hidden w-32 sm:block">
+            <div class="mb-1 flex justify-between text-[10px] text-slate-500">
+              <span>Avance</span>
+              <span class="font-medium tabular-nums text-aicNavy">{{ groupProgress(g.name) }}%</span>
+            </div>
+            <div class="progress"><span [style.width.%]="groupProgress(g.name)"></span></div>
+          </div>
+          <span class="chip chip-neutral">{{ g.modules.length }} {{ g.modules.length === 1 ? 'módulo' : 'módulos' }}</span>
+        </div>
+      </header>
+
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        @for (m of g.modules; track m.name) {
+          <article class="card-lift panel group flex h-full flex-col overflow-hidden"
+                   [class.opacity-80]="m.status === 'planificado'">
+            <div class="relative border-b border-line px-5 pb-4 pt-5" [class]="cardMeta[m.status].header">
+              <span class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border-[14px] border-white/50" aria-hidden="true"></span>
+
+              <div class="relative flex items-start justify-between gap-3">
+                <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl" [class]="cardMeta[m.status].icon">
+                  <mat-icon class="!h-6 !w-6 !text-2xl">{{ m.icon }}</mat-icon>
+                </span>
+                <app-chip [tone]="statusChip[m.status].tone" [label]="statusChip[m.status].label" />
+              </div>
+
+              @if (m.commercial) { <p class="code relative mt-4">{{ m.commercial }}</p> }
+              <h3 class="relative mt-1 text-[15px] font-semibold leading-snug text-aicNavy">{{ m.name }}</h3>
+              <p class="relative mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                <mat-icon class="!h-3.5 !w-3.5 !text-sm">person</mat-icon>
+                {{ m.owner }}
+              </p>
+            </div>
+
+            <div class="flex flex-1 flex-col p-5">
+              <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Función</p>
+              <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ m.description }}</p>
+
+              <div class="mt-4">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Ya funciona</p>
+                @if (readyFeatures(m).length > 0) {
+                  <ul class="mt-1.5 space-y-1.5">
+                    @for (feature of readyFeatures(m); track feature.label) {
+                      <li class="flex items-start gap-2 text-[13px] text-slate-600">
+                        <mat-icon class="!h-4 !w-4 shrink-0 !text-base text-emerald-600">check_circle</mat-icon>
+                        <span>{{ feature.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="mt-1 text-xs text-slate-400">Todavía no hay capacidades listas.</p>
+                }
+              </div>
+
+              @if (partialFeatures(m).length > 0) {
+                <div class="mt-4">
+                  <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">A medias</p>
+                  <ul class="mt-1.5 space-y-1.5">
+                    @for (feature of partialFeatures(m); track feature.label) {
+                      <li class="flex items-start gap-2 text-[13px] text-slate-600">
+                        <mat-icon class="!h-4 !w-4 shrink-0 !text-base text-amber-500">pending</mat-icon>
+                        <span>{{ feature.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              @if (pendingFeatures(m).length > 0) {
+                <div class="mt-4 rounded-xl border border-line bg-slate-50/70 p-3">
+                  <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Falta</p>
+                  <ul class="mt-1.5 space-y-1.5">
+                    @for (feature of pendingFeatures(m); track feature.label) {
+                      <li class="flex items-start gap-2 text-[13px] text-slate-500">
+                        <mat-icon class="!h-4 !w-4 shrink-0 !text-base text-slate-400">radio_button_unchecked</mat-icon>
+                        <span>{{ feature.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                  @if (m.nextStep) {
+                    <p class="mt-2 border-t border-line pt-2 text-xs font-medium leading-snug text-aicNavy">{{ m.nextStep }}</p>
+                  }
+                </div>
+              } @else if (partialFeatures(m).length === 0) {
+                <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <mat-icon class="!h-4 !w-4 !text-base">task_alt</mat-icon>
+                  Sin pendientes en esta fase
+                </p>
+              }
+
+              <div class="mt-auto pt-5">
+                <div class="mb-1.5 flex items-center justify-between text-[11px]">
+                  <span class="text-slate-500">Avance del módulo</span>
+                  <span class="font-medium tabular-nums text-aicNavy">{{ moduleProgress(m) }}%</span>
+                </div>
+                <div class="progress"><span [class]="cardMeta[m.status].bar" [style.width.%]="moduleProgress(m)"></span></div>
+
+                <div class="mt-4">
+                  @if (m.route) {
+                    <a [routerLink]="m.route" class="btn-ghost btn-sm w-full justify-between">
+                      Abrir módulo
+                      <mat-icon class="!h-4 !w-4 !text-base transition-transform group-hover:translate-x-0.5">arrow_forward</mat-icon>
+                    </a>
+                  } @else {
+                    <span class="inline-flex h-8 w-full items-center justify-center gap-2 rounded-lg bg-slate-50 text-xs font-medium text-slate-400">
+                      <mat-icon class="!h-4 !w-4 !text-base">schedule</mat-icon>
+                      {{ m.status === 'parcial' ? 'Completar en el plan' : 'En el plan de trabajo' }}
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  } @empty {
+    <section class="panel px-6 py-12 text-center">
+      <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-6 !w-6 !text-2xl">filter_alt_off</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">No hay módulos con ese estado.</p>
+      <button type="button" class="btn-ghost btn-sm mt-4" (click)="filter.set('todos')">Ver todos</button>
+    </section>
+  }
+</div>

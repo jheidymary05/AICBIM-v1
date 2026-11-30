@@ -1,0 +1,77 @@
+--- a/supabase/obras_civiles.sql	2026-11-22 19:56:29.561517085 +0000
++++ b/supabase/obras_civiles.sql	2026-11-22 19:56:29.573175524 +0000
+@@ -625,7 +625,6 @@
+   centro_costo_id bigint generated always as (obra_id) stored
+ );
+ 
+-create index if not exists documentos_obra_obra_idx on public.documentos_obra (obra_id, created_at desc);
+ 
+ -- ================================================================
+ -- 9. COLUMNAS DE SINCRONIZACIÓN Y AUDITORÍA
+@@ -663,6 +662,8 @@
+   end loop;
+ end $$;
+ 
++create index if not exists documentos_obra_obra_idx on public.documentos_obra (obra_id, created_at desc);
++
+ -- ================================================================
+ -- 10. HELPERS DE ALCANCE Y PERMISOS
+ -- ================================================================
+--- a/supabase/correcciones_documento.sql	2026-11-22 19:56:29.563151697 +0000
++++ b/supabase/correcciones_documento.sql	2026-11-22 19:56:29.573279999 +0000
+@@ -40,7 +40,7 @@
+           and s.column_name = 'sync_status'
+       )
+   loop
+-    execute format('alter table public.%I alter column id drop default', r.table_name);
++    null; -- NO se quita el default gen_random_uuid(): el servidor también inserta filas sin id (C1)
+   end loop;
+ end $$;
+ 
+@@ -50,10 +50,7 @@
+ begin
+   foreach v_table in array array['clients', 'contracts', 'quotations', 'payment_milestones'] loop
+     if to_regclass('public.' || v_table) is not null then
+-      execute format(
+-        'alter table public.%I alter column id drop default',
+-        v_table
+-      );
++      null; -- ídem: se conserva el default
+     end if;
+   end loop;
+ end $$;
+@@ -1766,6 +1763,9 @@
+   add constraint maquinaria_estado_check
+   check (estado in ('DISPONIBLE', 'ASIGNADO', 'AVERIADO', 'EN_MANTENIMIENTO', 'FUERA_SERVICIO', 'DE_BAJA'));
+ 
++-- El valor por defecto original ('OPERATIVO') ya no cumple el CHECK; sin esto fallaba todo alta sin estado
++alter table public.maquinaria alter column estado set default 'DISPONIBLE';
++
+ create or replace function public.reportar_falla_equipo(
+   p_equipo_id uuid,
+   p_descripcion text,
+@@ -2253,24 +2253,11 @@
+     alter table public.partes_maquinaria
+       alter column horometro_inicial type numeric(14,4),
+       alter column horometro_final type numeric(14,4),
+-      alter column horas_trabajadas type numeric(14,4),
+       alter column horas_espera type numeric(14,4),
+       alter column horas_paradas_falla type numeric(14,4),
+       alter column combustible_galones type numeric(14,4);
+   end if;
+ 
+-  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='valorizacion_alquiler_detalle' and column_name='horas') then
+-    alter table public.valorizacion_alquiler_detalle alter column horas type numeric(14,4);
+-  end if;
+-
+-  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='cotizacion_alquiler_items' and column_name='cantidad') then
+-    alter table public.cotizacion_alquiler_items alter column cantidad type numeric(14,4);
+-  end if;
+-
+-  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='maquinaria' and column_name='lectura_actual') then
+-    alter table public.maquinaria alter column lectura_actual type numeric(14,4);
+-  end if;
+-
+   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='comprobantes' and column_name='tipo_cambio') then
+     alter table public.comprobantes alter column tipo_cambio type numeric(14,4);
+   end if;

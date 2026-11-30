@@ -1,0 +1,198 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Obras civiles</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ stats().total }} obra(s) · {{ stats().ejecucion }} en ejecución · avance medio {{ stats().avance }}%
+      </p>
+    </div>
+    @if (canCreate()) {
+      <button type="button" class="btn-primary btn-sm" (click)="showCreate() ? showCreate.set(false) : openCreate()">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ showCreate() ? 'close' : 'add' }}</mat-icon>
+        {{ showCreate() ? 'Cancelar' : 'Nueva obra desde contrato' }}
+      </button>
+    }
+  </div>
+
+  @if (showCreate()) {
+    <section class="rise panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Crear obra desde un contrato</h2>
+          <p class="text-xs text-slate-500">La obra usará el contrato y su cliente; el presupuesto se importa después.</p>
+        </div>
+      </div>
+      @if (disponibles().length === 0) {
+        <div class="px-5 pb-5">
+          <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            No hay contratos de obra libres. Registra un contrato con línea “Obra civil” o revisa los ya vinculados.
+          </p>
+        </div>
+      } @else {
+        <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="sm:col-span-2 xl:col-span-3">
+            <label class="label" for="obra-contract">Contrato</label>
+            <select id="obra-contract" class="field" [(ngModel)]="createForm.contract_id" (ngModelChange)="onContractChange()">
+              <option value="">Selecciona un contrato</option>
+              @for (contract of disponibles(); track contract.id) {
+                <option [value]="contract.id">{{ contract.contract_number }} · {{ contract.title }}</option>
+              }
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="label" for="obra-name">Nombre de la obra</label>
+            <input id="obra-name" class="field" [(ngModel)]="createForm.nombre" placeholder="Nombre para la ficha de obra" />
+          </div>
+          <div>
+            <label class="label" for="obra-start">Fecha de inicio</label>
+            <input id="obra-start" type="date" class="field" [(ngModel)]="createForm.fecha_inicio" />
+          </div>
+          <div>
+            <label class="label" for="obra-days">Plazo (días)</label>
+            <input id="obra-days" type="number" min="1" class="field" [(ngModel)]="createForm.plazo_dias" />
+          </div>
+          <div>
+            <label class="label" for="obra-amount">Monto del contrato (S/)</label>
+            <input id="obra-amount" type="number" min="0" step="0.01" class="field" [(ngModel)]="createForm.monto_contrato" />
+          </div>
+          <div class="flex items-end">
+            <button type="button" class="btn-primary w-full" [disabled]="creating()" (click)="create()">
+              <mat-icon class="!h-4 !w-4 !text-base">construction</mat-icon>
+              {{ creating() ? 'Creando...' : 'Crear obra' }}
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4" style="--i: 1">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-6 !w-6 !text-2xl">construction</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Cartera de obras</p>
+        <p class="figure text-2xl">{{ stats().total }}</p>
+        <p class="text-[11px] text-slate-400">Centros de costo activos</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-6 !w-6 !text-2xl">engineering</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">En ejecución</p>
+        <p class="figure text-2xl">{{ stats().ejecucion }}</p>
+        <p class="text-[11px] text-slate-400">Avance medio {{ stats().avance }}%</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">payments</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Valorizado</p>
+        <p class="figure text-2xl">{{ money(stats().valorizado) }}</p>
+        <p class="text-[11px] text-slate-400">Valorizaciones aprobadas</p>
+      </div>
+    </div>
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [class.border-amber-300]="stats().alertas > 0"
+            (click)="filter.set('alerta')">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">notification_important</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Con pendientes</p>
+        <p class="figure text-2xl">{{ stats().alertas }}</p>
+        <p class="text-[11px] text-slate-400">Calidad, SSOMA o requerimientos</p>
+      </div>
+    </button>
+  </section>
+
+  <div class="rise flex flex-wrap items-center gap-3" style="--i: 2">
+    <div class="relative w-full max-w-sm">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+      <input class="field !pl-10" placeholder="Buscar obra, código, cliente o contrato" aria-label="Buscar obras"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+    <div class="flex flex-wrap gap-1">
+      @for (item of filters; track item.key) {
+        <button type="button" class="btn-ghost btn-sm"
+                [class.bg-aicNavySoft]="filter() === item.key"
+                [class.text-aicNavy]="filter() === item.key"
+                (click)="filter.set(item.key)">{{ item.label }}</button>
+      }
+    </div>
+    <span class="ml-auto text-xs text-slate-500">{{ visible().length }} obra(s)</span>
+  </div>
+
+  @if (isLoading()) {
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-[300px] !rounded-2xl"></div> }
+    </div>
+  } @else if (visible().length === 0) {
+    <section class="panel px-6 py-14 text-center">
+      <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-7 !w-7 !text-3xl">foundation</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">
+        {{ obras().length === 0 ? 'Todavía no hay obras registradas.' : 'Ninguna obra coincide con los filtros.' }}
+      </p>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ obras().length === 0 ? 'Crea la primera obra a partir de un contrato de obra civil.' : 'Prueba con otra búsqueda o estado.' }}
+      </p>
+    </section>
+  } @else {
+    <section class="rise grid gap-4 sm:grid-cols-2 xl:grid-cols-3" style="--i: 3" aria-label="Obras">
+      @for (obra of visible(); track obra.id) {
+        <button type="button" class="card-lift panel flex flex-col gap-4 p-5 text-left" (click)="open(obra)">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="code">{{ obra.project_code }}</p>
+              <h2 class="mt-1 truncate text-base font-semibold text-aicNavy">{{ obra.title }}</h2>
+              <p class="mt-0.5 truncate text-xs text-slate-500">{{ obra.cliente_nombre || 'Cliente sin ficha' }}</p>
+            </div>
+            <app-chip [tone]="tone(obra)" [label]="label(obra)" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500">Avance físico</span>
+              <span class="font-semibold text-aicNavy">{{ pct(obra) }}%</span>
+            </div>
+            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+              <span class="block h-full rounded-full bg-aicTeal transition-all" [style.width.%]="pct(obra)"></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <p class="text-slate-400">Presupuesto</p>
+              <p class="mt-0.5 font-semibold text-aicNavy">{{ money(obra.presupuesto_total) }}</p>
+            </div>
+            <div>
+              <p class="text-slate-400">Valorizado</p>
+              <p class="mt-0.5 font-semibold text-aicNavy">{{ money(obra.monto_valorizado) }}</p>
+            </div>
+          </div>
+
+          <div class="mt-auto flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            @if (obra.contract_number) {
+              <span class="code !text-[11px]">CTR {{ obra.contract_number }}</span>
+            }
+            <span>{{ obra.fecha_inicio || 'Sin inicio' }} → {{ obra.fecha_fin || 'Sin fin' }}</span>
+          </div>
+
+          @if (hasAlert(obra)) {
+            <p class="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+              <mat-icon class="!h-4 !w-4 !text-base">notification_important</mat-icon>
+              {{ alertText(obra) }}
+            </p>
+          }
+        </button>
+      }
+    </section>
+  }
+</div>

@@ -1,0 +1,539 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Personal y tareas</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ stats().activos }} trabajador(es) activo(s) · {{ stats().tareos }} tarea(s) abierta(s) ·
+        {{ stats().alertas }} alerta(s) de personal
+      </p>
+    </div>
+    @if (activeTab() === 'trabajadores' && canManagePersonal()) {
+      <button type="button" class="btn-primary btn-sm" (click)="openWorkerForm()">
+        <mat-icon class="!h-4 !w-4 !text-base">person_add</mat-icon>
+        Nuevo trabajador
+      </button>
+    }
+    @if (activeTab() === 'tareo' && canManageTareo()) {
+      <button type="button" class="btn-primary btn-sm" (click)="openTareoForm()">
+        <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+        Nueva tarea
+      </button>
+    }
+    @if (activeTab() === 'epp' && canManagePersonal()) {
+      <button type="button" class="btn-primary btn-sm" (click)="openEppForm()">
+        <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+        Entregar EPP
+      </button>
+    }
+  </div>
+
+  @if (!online()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      Sin conexión. Puedes registrar trabajadores, certificaciones, tareas y EPP; la aprobación requiere internet.
+    </p>
+  }
+
+  @if (dataWarning()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      {{ dataWarning() }}
+    </p>
+  }
+
+  <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-6 !w-6 !text-2xl">groups</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Trabajadores activos</p>
+        <p class="figure text-2xl">{{ stats().activos }}</p>
+        <p class="text-[11px] text-slate-400">{{ stats().operadores }} operador(es)</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">today</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Tareas abiertas</p>
+        <p class="figure text-2xl">{{ stats().tareos }}</p>
+        <p class="text-[11px] text-slate-400">Borradores y en revisión</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">notification_important</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Alertas</p>
+        <p class="figure text-2xl">{{ stats().alertas }}</p>
+        <p class="text-[11px] text-slate-400">SCTR, licencias, certificaciones y EPP</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">health_and_safety</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Entregas EPP</p>
+        <p class="figure text-2xl">{{ epp().length }}</p>
+        <p class="text-[11px] text-slate-400">{{ eppAlertas().length }} con reposición programada</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="rise flex gap-1 overflow-x-auto border-b border-line" aria-label="Secciones de personal">
+    @for (tab of tabs; track tab.key) {
+      <button type="button"
+              class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+              [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+              [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+              (click)="setTab(tab.key)">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+        {{ tab.label }}
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('trabajadores') {
+      @if (showWorkerForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">{{ editingWorkerId() ? 'Editar trabajador' : 'Nuevo trabajador' }}</h2>
+              <p class="text-xs text-slate-500">Tarifas, régimen laboral y vencimiento SCTR.</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showWorkerForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div><label class="label">Documento</label><input class="field" [(ngModel)]="workerForm.documento" maxlength="20" /></div>
+            <div class="sm:col-span-2"><label class="label">Nombre completo</label><input class="field" [(ngModel)]="workerForm.nombre" /></div>
+            <div><label class="label">Cargo</label><input class="field" [(ngModel)]="workerForm.cargo" /></div>
+            <div>
+              <label class="label">Régimen</label>
+              <select class="field" [(ngModel)]="workerForm.tipo">
+                @for (tipo of tiposTrabajador; track tipo) {
+                  <option [value]="tipo">{{ tipoLabels[tipo] }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Categoría</label>
+              <select class="field" [(ngModel)]="workerForm.categoria">
+                @for (categoria of categorias; track categoria) {
+                  <option [value]="categoria">{{ categoriaLabels[categoria] }}</option>
+                }
+              </select>
+            </div>
+            <div><label class="label">Tarifa diaria (S/)</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="workerForm.tarifa_diaria" /></div>
+            <div><label class="label">Tarifa horaria (S/)</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="workerForm.tarifa_horaria" /></div>
+            <div><label class="label">SCTR vence</label><input type="date" class="field" [(ngModel)]="workerForm.sctr_vencimiento" /></div>
+            <div>
+              <label class="label">Estado</label>
+              <select class="field" [(ngModel)]="workerForm.estado">
+                <option value="ACTIVO">Activo</option>
+                <option value="INACTIVO">Inactivo</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end border-t border-line px-5 py-4">
+            <button type="button" class="btn-primary" [disabled]="busy() === 'worker-save'" (click)="saveWorker()">
+              {{ busy() === 'worker-save' ? 'Guardando...' : 'Guardar trabajador' }}
+            </button>
+          </div>
+        </section>
+      }
+
+      <div class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Trabajadores</h2>
+              <p class="text-xs text-slate-500">Selecciona uno para ver y registrar certificaciones.</p>
+            </div>
+          </div>
+          @if (isLoading()) {
+            <div class="space-y-2 p-5">
+              @for (i of [1,2,3,4]; track i) { <div class="skeleton h-12"></div> }
+            </div>
+          } @else if (trabajadores().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Todavía no hay trabajadores registrados.</p>
+          } @else {
+            <div class="divide-y divide-line">
+              @for (row of trabajadores(); track row.id) {
+                <button type="button" class="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-slate-50"
+                        [class.bg-aicNavySoft]="selectedWorker()?.id === row.id" (click)="openWorker(row)">
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-aicNavy">{{ row.nombre }}</p>
+                    <p class="text-xs text-slate-500">
+                      {{ row.documento || 'Sin documento' }} · {{ row.cargo || 'Sin cargo' }} ·
+                      {{ categoriaLabels[(row.categoria || 'OTRO')] || row.categoria }}
+                    </p>
+                  </div>
+                  <div class="shrink-0 text-right text-xs text-slate-500">
+                    <p>{{ money(row.tarifa_diaria) }} / día</p>
+                    <p>{{ row.activo ? 'Activo' : 'Inactivo' }}</p>
+                  </div>
+                  @if (canManagePersonal()) {
+                    <span class="btn-ghost btn-sm" role="button" (click)="$event.stopPropagation(); openWorkerForm(row)">Editar</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="rise panel overflow-hidden">
+          @if (selectedWorker(); as worker) {
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">{{ worker.nombre }}</h2>
+                <p class="text-xs text-slate-500">{{ tipoLabels[worker.tipo] }} · SCTR {{ date(worker.sctr_vencimiento) }}</p>
+              </div>
+              @if (canManagePersonal()) {
+                <button type="button" class="btn-ghost btn-sm" (click)="openCertForm()">Registrar certificación</button>
+              }
+            </div>
+            @if (loadingDetail()) {
+              <div class="space-y-2 p-5">@for (i of [1,2,3]; track i) { <div class="skeleton h-10"></div> }</div>
+            } @else {
+              <div class="px-5 py-4">
+                <div class="mb-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                  <p><span class="font-semibold text-slate-500">Documento:</span> {{ worker.documento || '—' }}</p>
+                  <p><span class="font-semibold text-slate-500">Cargo:</span> {{ worker.cargo || '—' }}</p>
+                  <p><span class="font-semibold text-slate-500">Tarifa diaria:</span> {{ money(worker.tarifa_diaria) }}</p>
+                  <p><span class="font-semibold text-slate-500">Tarifa horaria:</span> {{ money(worker.tarifa_horaria) }}</p>
+                  <p><span class="font-semibold text-slate-500">Costo hora:</span> {{ money(worker.costo_hora) }}</p>
+                  <p><span class="font-semibold text-slate-500">Estado:</span> {{ worker.estado }}</p>
+                </div>
+
+                @if (showCertForm()) {
+                  <div class="mb-4 rounded-xl border border-line bg-slate-50/60 p-4">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label class="label">Tipo</label>
+                        <select class="field" [(ngModel)]="certForm.tipo">
+                          @for (tipo of tiposCertificacion; track tipo) {
+                            <option [value]="tipo">{{ certLabels[tipo] }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div><label class="label">Nombre</label><input class="field" [(ngModel)]="certForm.nombre" /></div>
+                      <div><label class="label">Entidad emisora</label><input class="field" [(ngModel)]="certForm.entidad_emisora" /></div>
+                      <div><label class="label">Emisión</label><input type="date" class="field" [(ngModel)]="certForm.fecha_emision" /></div>
+                      <div><label class="label">Vencimiento</label><input type="date" class="field" [(ngModel)]="certForm.fecha_vencimiento" /></div>
+                      <div><label class="label">Observación</label><input class="field" [(ngModel)]="certForm.observacion" /></div>
+                    </div>
+                    <div class="mt-3 flex justify-end gap-2">
+                      <button type="button" class="btn-ghost btn-sm" (click)="showCertForm.set(false)">Cancelar</button>
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'cert-create'" (click)="createCert()">Guardar</button>
+                    </div>
+                  </div>
+                }
+
+                <h3 class="mb-2 text-sm font-semibold text-aicNavy">Certificaciones</h3>
+                <div class="overflow-x-auto rounded-xl border border-line">
+                  <table class="table">
+                    <thead><tr><th>Tipo</th><th>Nombre</th><th>Emisor</th><th>Vence</th></tr></thead>
+                    <tbody>
+                      @for (cert of certificaciones(); track cert.id) {
+                        <tr>
+                          <td>{{ certLabels[cert.tipo] || cert.tipo }}</td>
+                          <td>{{ cert.nombre }}</td>
+                          <td>{{ cert.entidad_emisora || '—' }}</td>
+                          <td>{{ date(cert.fecha_vencimiento) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="4" class="text-center text-slate-500">Sin certificaciones registradas.</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="px-5 py-14 text-center text-sm text-slate-500">Selecciona un trabajador para ver su ficha.</p>
+          }
+        </section>
+      </div>
+    }
+
+    @case ('tareo') {
+      @if (showTareoForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Nueva tarea diaria</h2>
+              <p class="text-xs text-slate-500">Un registro de tareas por obra y fecha. Puedes guardarlo sin conexión y enviarlo después.</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showTareoForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="xl:col-span-2">
+              <label class="label">Obra</label>
+              <select class="field" [(ngModel)]="tareoForm.obra_id" (ngModelChange)="onTareoObraChange()">
+                <option [ngValue]="null">Selecciona una obra</option>
+                @for (obra of obras(); track obra.id) {
+                  <option [ngValue]="obra.id">{{ obra.title }}</option>
+                }
+              </select>
+            </div>
+            <div><label class="label">Fecha</label><input type="date" class="field" [(ngModel)]="tareoForm.fecha" /></div>
+            <div><label class="label">Observación</label><input class="field" [(ngModel)]="tareoForm.observacion" /></div>
+          </div>
+          <div class="border-t border-line px-5 py-4">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-aicNavy">Cuadrilla</h3>
+              <button type="button" class="btn-ghost btn-sm" (click)="addTareoRow()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Agregar trabajador
+              </button>
+            </div>
+            <div class="space-y-3">
+              @for (row of tareoForm.detalles; track $index; let i = $index) {
+                <div class="grid gap-3 rounded-xl border border-line bg-slate-50/60 p-3 sm:grid-cols-2 xl:grid-cols-7">
+                  <div class="xl:col-span-2">
+                    <label class="label">Trabajador</label>
+                    <select class="field" [(ngModel)]="row.trabajador_id">
+                      <option value="">Selecciona</option>
+                      @for (worker of trabajadores(); track worker.id) {
+                        <option [value]="worker.id">{{ worker.nombre }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="xl:col-span-2">
+                    <label class="label">Partida</label>
+                    <select class="field" [(ngModel)]="row.partida_id">
+                      <option value="">Sin partida</option>
+                      @for (partida of partidas(); track partida.id) {
+                        <option [value]="partida.id">{{ partida.codigo }} · {{ partida.descripcion }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div><label class="label">Horas normales</label><input type="number" min="0" step="0.5" class="field" [(ngModel)]="row.horas_normales" /></div>
+                  <div><label class="label">Horas extra</label><input type="number" min="0" step="0.5" class="field" [(ngModel)]="row.horas_extra" /></div>
+                  <div class="flex items-end">
+                    <button type="button" class="btn-ghost btn-sm w-full text-red-600" [disabled]="tareoForm.detalles.length === 1" (click)="removeTareoRow(i)">Quitar</button>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="mt-4 flex justify-end">
+              <button type="button" class="btn-primary" [disabled]="busy() === 'tareo-create'" (click)="createTareo()">
+                {{ busy() === 'tareo-create' ? 'Guardando...' : 'Guardar tarea' }}
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <div class="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Tareas</h2><p class="text-xs text-slate-500">Selecciona una para ver su detalle.</p></div>
+          </div>
+          @if (tareos().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Todavía no hay tareas registradas.</p>
+          } @else {
+            <div class="divide-y divide-line">
+              @for (row of tareos(); track row.id) {
+                <button type="button" class="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-slate-50"
+                        [class.bg-aicNavySoft]="selectedTareo()?.id === row.id" (click)="openTareo(row)">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="code">Tarea {{ row.numero || 's/n' }}</span>
+                      <app-chip [tone]="tareoTone(row.estado)" [label]="tareoLabels[row.estado] || row.estado" />
+                    </div>
+                    <p class="mt-1 truncate text-sm font-medium text-aicNavy">{{ row.obra }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                      {{ date(row.fecha) }} · {{ row.trabajadores }} trabajador(es) · {{ number(row.horas_normales, 2) }} h normales
+                      · {{ number(row.horas_extra, 2) }} h extra
+                    </p>
+                  </div>
+                  <div class="shrink-0 text-right text-xs text-slate-500">{{ money(row.costo_total) }}</div>
+                </button>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="rise panel overflow-hidden">
+          @if (selectedTareo(); as row) {
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Tarea {{ row.numero || 's/n' }}</h2>
+                <p class="text-xs text-slate-500">{{ row.obra }} · {{ date(row.fecha) }}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                @if (row.estado === 'BORRADOR' && canManageTareo()) {
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'tareo-send-' + row.id" (click)="enviarTareo(row)">Enviar</button>
+                }
+                @if (row.estado !== 'ANULADO' && canManageTareo()) {
+                  <button type="button" class="btn-ghost btn-sm text-red-600" [disabled]="busy() === 'tareo-void-' + row.id" (click)="anularTareo(row)">Anular</button>
+                }
+              </div>
+            </div>
+            @if (loadingDetail()) {
+              <div class="space-y-2 p-5">@for (i of [1,2,3]; track i) { <div class="skeleton h-10"></div> }</div>
+            } @else {
+              <div class="px-5 py-4">
+                <div class="mb-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                  <p><span class="font-semibold text-slate-500">Costo total:</span> {{ money(row.costo_total) }}</p>
+                  <p><span class="font-semibold text-slate-500">Horas:</span> {{ number(row.horas_normales, 2) }} normales / {{ number(row.horas_extra, 2) }} extra</p>
+                  <p><span class="font-semibold text-slate-500">Aprobado:</span> {{ date(row.aprobado_en) }}</p>
+                  <p><span class="font-semibold text-slate-500">Estado:</span> {{ tareoLabels[row.estado] || row.estado }}</p>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-line">
+                  <table class="table">
+                    <thead><tr><th>Trabajador</th><th>Partida</th><th>Horas</th><th>Costo</th></tr></thead>
+                    <tbody>
+                      @for (detail of tareoDetalle(); track detail.id) {
+                        <tr>
+                          <td>{{ detail.trabajador?.nombre || '—' }}</td>
+                          <td>{{ detail.partida ? detail.partida.codigo + ' · ' + detail.partida.descripcion : '—' }}</td>
+                          <td>{{ number(detail.horas_normales, 2) }} + {{ number(detail.horas_extra, 2) }}</td>
+                          <td>{{ money(detail.costo_total) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="4" class="text-center text-slate-500">Sin detalle.</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="px-5 py-14 text-center text-sm text-slate-500">Selecciona un tareo para ver la cuadrilla.</p>
+          }
+        </section>
+      </div>
+    }
+
+    @case ('epp') {
+      @if (showEppForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Entregar EPP</h2><p class="text-xs text-slate-500">Registra la entrega y programa la reposición.</p></div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showEppForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label">Obra</label>
+              <select class="field" [(ngModel)]="eppForm.obra_id">
+                <option [ngValue]="null">Selecciona</option>
+                @for (obra of obras(); track obra.id) {
+                  <option [ngValue]="obra.id">{{ obra.title }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Trabajador</label>
+              <select class="field" [(ngModel)]="eppForm.trabajador_id">
+                <option value="">Sin trabajador</option>
+                @for (worker of trabajadores(); track worker.id) {
+                  <option [value]="worker.id">{{ worker.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div><label class="label">EPP</label><input class="field" [(ngModel)]="eppForm.epp" placeholder="Casco, guantes, botas..." /></div>
+            <div><label class="label">Cantidad</label><input type="number" min="0" step="1" class="field" [(ngModel)]="eppForm.cantidad" /></div>
+            <div><label class="label">Talla</label><input class="field" [(ngModel)]="eppForm.talla" /></div>
+            <div><label class="label">Fecha</label><input type="date" class="field" [(ngModel)]="eppForm.fecha" /></div>
+            <div><label class="label">Reposición</label><input type="date" class="field" [(ngModel)]="eppForm.fecha_reposicion" /></div>
+            <div><label class="label">Costo (S/)</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="eppForm.costo" /></div>
+            <div class="sm:col-span-2"><label class="label">Observación</label><input class="field" [(ngModel)]="eppForm.observacion" /></div>
+          </div>
+          <div class="flex justify-end border-t border-line px-5 py-4">
+            <button type="button" class="btn-primary" [disabled]="busy() === 'epp-create'" (click)="createEpp()">Guardar entrega</button>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel overflow-hidden">
+        <div class="panel-head">
+          <div><h2 class="panel-title">Entregas de EPP</h2><p class="text-xs text-slate-500">Historial por obra y trabajador.</p></div>
+        </div>
+        @if (epp().length === 0) {
+          <p class="px-5 py-10 text-center text-sm text-slate-500">Sin entregas de EPP registradas.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Fecha</th><th>Obra</th><th>Trabajador</th><th>EPP</th><th>Cantidad</th><th>Reposición</th></tr></thead>
+              <tbody>
+                @for (row of epp(); track row.id) {
+                  <tr>
+                    <td>{{ date(row.fecha) }}</td>
+                    <td>{{ row.obra }}</td>
+                    <td>{{ row.trabajador || '—' }}</td>
+                    <td>{{ row.epp }}</td>
+                    <td>{{ number(row.cantidad, 2) }} {{ row.talla || '' }}</td>
+                    <td>{{ date(row.fecha_reposicion) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('alertas') {
+      <div class="grid gap-4 xl:grid-cols-2">
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Alertas de personal</h2><p class="text-xs text-slate-500">SCTR, licencias y certificaciones por vencer.</p></div>
+          </div>
+          @if (alertas().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Sin alertas de personal.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Trabajador</th><th>Tipo</th><th>Detalle</th><th>Vence</th><th>Días</th><th>Nivel</th></tr></thead>
+                <tbody>
+                  @for (row of alertas(); track row.trabajador_id + row.tipo + row.detalle) {
+                    <tr>
+                      <td>{{ row.trabajador }}</td>
+                      <td>{{ row.tipo }}</td>
+                      <td>{{ row.detalle }}</td>
+                      <td>{{ date(row.fecha_vencimiento) }}</td>
+                      <td>{{ row.dias_restantes }}</td>
+                      <td><app-chip [tone]="alertTone(row.nivel_alerta)" [label]="row.nivel_alerta" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Alertas de EPP</h2><p class="text-xs text-slate-500">Reposiciones programadas o vencidas.</p></div>
+          </div>
+          @if (eppAlertas().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Sin alertas de EPP.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Trabajador</th><th>EPP</th><th>Obra</th><th>Reposición</th><th>Días</th><th>Nivel</th></tr></thead>
+                <tbody>
+                  @for (row of eppAlertas(); track row.id) {
+                    <tr>
+                      <td>{{ row.trabajador || '—' }}</td>
+                      <td>{{ row.epp }}</td>
+                      <td>{{ row.obra }}</td>
+                      <td>{{ date(row.fecha_reposicion) }}</td>
+                      <td>{{ row.dias_restantes }}</td>
+                      <td><app-chip [tone]="alertTone(row.nivel_alerta)" [label]="row.nivel_alerta" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+</div>

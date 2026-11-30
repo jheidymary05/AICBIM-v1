@@ -1,0 +1,809 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Logística y almacén</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ stats().requerimientos }} requerimiento(s) activo(s) · {{ stats().ordenes }} orden(es) por recibir ·
+        {{ stats().alertasStock }} alerta(s) de stock
+      </p>
+    </div>
+    @if (canManage()) {
+      <button type="button" class="btn-primary btn-sm" (click)="openCreateReq()">
+        <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+        Nuevo requerimiento
+      </button>
+    }
+  </div>
+
+  @if (obraFilter(); as obraId) {
+    <p class="rise rounded-lg border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3 text-sm text-aicNavy">
+      Mostrando requerimientos y compras de la obra #{{ obraId }}.
+      <button type="button" class="link ml-2" (click)="clearObraFilter()">Ver todas</button>
+    </p>
+  }
+
+  @if (!online()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      Sin conexión. Puedes consultar requerimientos, stock y kardex guardados; las compras, movimientos y aprobaciones requieren internet.
+    </p>
+  }
+
+  @if (dataWarning()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      {{ dataWarning() }}
+    </p>
+  }
+
+  <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-6 !w-6 !text-2xl">assignment</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Requerimientos</p>
+        <p class="figure text-2xl">{{ stats().requerimientos }}</p>
+        <p class="text-[11px] text-slate-400">Borradores, revisión y aprobados</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">shopping_cart</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Órdenes abiertas</p>
+        <p class="figure text-2xl">{{ stats().ordenes }}</p>
+        <p class="text-[11px] text-slate-400">Pendientes de recepción</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">inventory_2</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Valor del stock</p>
+        <p class="figure text-2xl">{{ money(stats().valorStock) }}</p>
+        <p class="text-[11px] text-slate-400">{{ stats().alertasStock }} insumo(s) bajo mínimo</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700">
+        <mat-icon class="!h-6 !w-6 !text-2xl">handyman</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Herramientas prestadas</p>
+        <p class="figure text-2xl">{{ stats().herramientasPrestadas }}</p>
+        <p class="text-[11px] text-slate-400">Pendientes de devolución</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="rise flex gap-1 overflow-x-auto border-b border-line" aria-label="Secciones de logística">
+    @for (tab of tabs; track tab.key) {
+      <button type="button"
+              class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+              [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+              [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+              (click)="setTab(tab.key)">
+        <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+        {{ tab.label }}
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('requerimientos') {
+      @if (showReqForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Nuevo requerimiento</h2>
+              <p class="text-xs text-slate-500">Solicita insumos o servicios para una obra. Puedes guardarlo sin conexión.</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showReqForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="xl:col-span-2">
+              <label class="label">Obra</label>
+              <select class="field" [(ngModel)]="reqForm.obra_id">
+                <option [ngValue]="null">Selecciona una obra</option>
+                @for (obra of obras(); track obra.id) {
+                  <option [ngValue]="obra.id">{{ obra.project_code ? obra.project_code + ' · ' : '' }}{{ obra.title }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Prioridad</label>
+              <select class="field" [(ngModel)]="reqForm.prioridad">
+                @for (prioridad of prioridades; track prioridad) {
+                  <option [value]="prioridad">{{ prioridad }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Fecha requerida</label>
+              <input type="date" class="field" [(ngModel)]="reqForm.fecha_requerida" />
+            </div>
+            <div class="sm:col-span-2 xl:col-span-4">
+              <label class="label">Descripción / sustento</label>
+              <input class="field" [(ngModel)]="reqForm.descripcion" placeholder="Ej. Insumos para vaciado de losa" />
+            </div>
+            <div class="sm:col-span-2 xl:col-span-4">
+              <label class="label">Justificación</label>
+              <textarea class="field" rows="2" [(ngModel)]="reqForm.justificacion" placeholder="Opcional"></textarea>
+            </div>
+          </div>
+          <div class="border-t border-line px-5 py-4">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-aicNavy">Ítems</h3>
+              <button type="button" class="btn-ghost btn-sm" (click)="addReqItem()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                Agregar ítem
+              </button>
+            </div>
+            <div class="space-y-3">
+              @for (item of reqForm.items; track $index; let i = $index) {
+                <div class="grid gap-3 rounded-xl border border-line bg-slate-50/60 p-3 sm:grid-cols-2 xl:grid-cols-6">
+                  <div class="xl:col-span-2">
+                    <label class="label">Descripción</label>
+                    <input class="field" [(ngModel)]="item.descripcion" placeholder="Material o servicio" />
+                  </div>
+                  <div>
+                    <label class="label">Unidad</label>
+                    <input class="field" [(ngModel)]="item.unidad" placeholder="UND" />
+                  </div>
+                  <div>
+                    <label class="label">Cantidad</label>
+                    <input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.cantidad" />
+                  </div>
+                  <div>
+                    <label class="label">Precio est. (S/)</label>
+                    <input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.precio_estimado" />
+                  </div>
+                  <div class="flex items-end">
+                    <button type="button" class="btn-ghost btn-sm w-full text-red-600" [disabled]="reqForm.items.length === 1" (click)="removeReqItem(i)">
+                      <mat-icon class="!h-4 !w-4 !text-base">delete</mat-icon>
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="mt-4 flex justify-end">
+              <button type="button" class="btn-primary" [disabled]="busy() === 'req-create'" (click)="createReq()">
+                <mat-icon class="!h-4 !w-4 !text-base">save</mat-icon>
+                {{ busy() === 'req-create' ? 'Guardando...' : 'Guardar requerimiento' }}
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+      <div class="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Bandeja de requerimientos</h2>
+              <p class="text-xs text-slate-500">Selecciona uno para ver ítems, cotizaciones y generar la orden.</p>
+            </div>
+          </div>
+          @if (isLoading()) {
+            <div class="space-y-2 p-5">
+              @for (i of [1,2,3,4]; track i) { <div class="skeleton h-12"></div> }
+            </div>
+          } @else if (requerimientos().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Todavía no hay requerimientos registrados.</p>
+          } @else {
+            <div class="divide-y divide-line">
+              @for (row of requerimientos(); track row.id) {
+                <button type="button" class="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-slate-50"
+                        [class.bg-aicNavySoft]="selectedReq()?.id === row.id" (click)="openReq(row)">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="code">{{ row.codigo || 'Sin código' }}</span>
+                      <app-chip [tone]="reqTone(row.estado)" [label]="reqLabels[row.estado] || row.estado" />
+                      <app-chip tone="neutral" [label]="row.prioridad" />
+                    </div>
+                    <p class="mt-1 truncate text-sm font-medium text-aicNavy">{{ row.descripcion }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                      <span role="link" tabindex="0" class="text-aicTealDeep hover:underline"
+                            (click)="$event.stopPropagation(); openObra(row.obra_id)"
+                            (keydown.enter)="$event.stopPropagation(); openObra(row.obra_id)">{{ row.obra }} ↗</span>
+                      · {{ row.items }} ítem(s) · {{ money(row.monto_estimado) }} · {{ date(row.fecha_requerida) }}
+                    </p>
+                  </div>
+                  <div class="shrink-0 text-right text-xs text-slate-500">
+                    <p>{{ row.cotizaciones }} cotización(es)</p>
+                    <p>{{ row.ordenes }} orden(es)</p>
+                  </div>
+                </button>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="rise panel overflow-hidden">
+          @if (selectedReq(); as req) {
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">{{ req.codigo || 'Requerimiento' }}</h2>
+                <p class="text-xs text-slate-500">{{ req.obra }} · {{ req.solicitante || 'Sin solicitante' }}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                @if (req.estado === 'BORRADOR' && canManage()) {
+                  <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'req-send-' + req.id" (click)="enviarReq(req)">
+                    Enviar a aprobación
+                  </button>
+                }
+                @if (req.estado !== 'ANULADO' && req.estado !== 'ATENDIDO' && canManage()) {
+                  <button type="button" class="btn-ghost btn-sm text-red-600" [disabled]="busy() === 'req-void-' + req.id" (click)="anularReq(req)">
+                    Anular
+                  </button>
+                }
+              </div>
+            </div>
+            @if (loadingDetail()) {
+              <div class="space-y-2 p-5">
+                @for (i of [1,2,3]; track i) { <div class="skeleton h-10"></div> }
+              </div>
+            } @else {
+              <div class="px-5 py-4">
+                <div class="mb-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                  <p><span class="font-semibold text-slate-500">Solicitado:</span> {{ date(req.created_at) }}</p>
+                  <p><span class="font-semibold text-slate-500">Fecha requerida:</span> {{ date(req.fecha_requerida) }}</p>
+                  <p><span class="font-semibold text-slate-500">Monto estimado:</span> {{ money(req.monto_estimado) }}</p>
+                  <p><span class="font-semibold text-slate-500">Estado:</span> {{ reqLabels[req.estado] || req.estado }}</p>
+                </div>
+
+                <h3 class="mb-2 text-sm font-semibold text-aicNavy">Ítems</h3>
+                <div class="overflow-x-auto rounded-xl border border-line">
+                  <table class="table">
+                    <thead>
+                      <tr><th>Descripción</th><th>Unidad</th><th>Cantidad</th><th>P. estimado</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (item of reqItems(); track item.id) {
+                        <tr>
+                          <td>{{ item.descripcion }}</td>
+                          <td>{{ item.unidad }}</td>
+                          <td>{{ number(item.cantidad, 4) }}</td>
+                          <td>{{ money(item.precio_estimado) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="4" class="text-center text-slate-500">Sin ítems.</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="mt-5 flex items-center justify-between gap-3">
+                  <h3 class="text-sm font-semibold text-aicNavy">Cotizaciones</h3>
+                  @if (canManage() && req.estado !== 'ANULADO' && req.estado !== 'ATENDIDO') {
+                    <button type="button" class="btn-ghost btn-sm" (click)="openCotForm()">
+                      <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                      Registrar cotización
+                    </button>
+                  }
+                </div>
+
+                @if (showCotForm()) {
+                  <div class="mt-3 rounded-xl border border-line bg-slate-50/60 p-4">
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <div class="xl:col-span-2">
+                        <label class="label">Proveedor</label>
+                        <select class="field" [(ngModel)]="cotForm.proveedor_id">
+                          <option value="">Selecciona proveedor</option>
+                          @for (proveedor of proveedores(); track proveedor.id) {
+                            <option [value]="proveedor.id">{{ proveedor.razon_social }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div>
+                        <label class="label">Fecha</label>
+                        <input type="date" class="field" [(ngModel)]="cotForm.fecha" />
+                      </div>
+                      <div>
+                        <label class="label">Plazo (días)</label>
+                        <input type="number" min="0" class="field" [(ngModel)]="cotForm.plazo_dias" />
+                      </div>
+                      <div class="sm:col-span-2 xl:col-span-4">
+                        <label class="label">Observación</label>
+                        <input class="field" [(ngModel)]="cotForm.observacion" placeholder="Opcional" />
+                      </div>
+                    </div>
+                    <div class="mt-3 space-y-2">
+                      @for (item of cotForm.items; track $index; let i = $index) {
+                        <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+                          <div class="xl:col-span-2">
+                            <input class="field" [(ngModel)]="item.descripcion" placeholder="Descripción" />
+                          </div>
+                          <input class="field" [(ngModel)]="item.unidad" placeholder="UND" />
+                          <input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.cantidad" placeholder="Cantidad" />
+                          <input type="number" min="0" step="0.01" class="field" [(ngModel)]="item.precio_unitario" placeholder="Precio" />
+                          <button type="button" class="btn-ghost btn-sm text-red-600" (click)="removeCotItem(i)">Quitar</button>
+                        </div>
+                      }
+                    </div>
+                    <div class="mt-3 flex flex-wrap justify-end gap-2">
+                      <button type="button" class="btn-ghost btn-sm" (click)="addCotItem()">Agregar ítem</button>
+                      <button type="button" class="btn-ghost btn-sm" (click)="showCotForm.set(false)">Cancelar</button>
+                      <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'cot-create'" (click)="createCot()">
+                        {{ busy() === 'cot-create' ? 'Guardando...' : 'Guardar cotización' }}
+                      </button>
+                    </div>
+                  </div>
+                }
+
+                <div class="mt-3 overflow-x-auto rounded-xl border border-line">
+                  <table class="table">
+                    <thead>
+                      <tr><th>Proveedor</th><th>Total</th><th>Plazo</th><th>Ranking</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      @for (cot of reqCotizaciones(); track cot.id) {
+                        <tr>
+                          <td>{{ cot.proveedor }}</td>
+                          <td>{{ money(cot.total) }}</td>
+                          <td>{{ cot.plazo_dias }} día(s)</td>
+                          <td>#{{ cot.ranking }}</td>
+                          <td class="text-right">
+                            @if (canManage() && req.estado === 'APROBADO') {
+                              <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'oc-create-' + cot.id" (click)="generarOrden(cot)">
+                                Generar OC
+                              </button>
+                            }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr><td colspan="5" class="text-center text-slate-500">Sin cotizaciones registradas.</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="px-5 py-14 text-center text-sm text-slate-500">Selecciona un requerimiento para ver su detalle.</p>
+          }
+        </section>
+      </div>
+    }
+
+    @case ('compras') {
+      <section class="rise panel overflow-hidden">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Órdenes de compra y servicio</h2>
+            <p class="text-xs text-slate-500">Recibe contra el almacén de la obra. La recepción sube stock y valoriza el kardex.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select class="field !w-auto" [(ngModel)]="receiveAlmacen" aria-label="Almacén de recepción">
+              @for (almacen of almacenes(); track almacen.id) {
+                <option [value]="almacen.id">{{ almacen.nombre }}</option>
+              }
+            </select>
+            <input type="date" class="field !w-auto" [(ngModel)]="receiveFecha" aria-label="Fecha de recepción" />
+          </div>
+        </div>
+        @if (ordenes().length === 0) {
+          <p class="px-5 py-10 text-center text-sm text-slate-500">Todavía no hay órdenes generadas.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead>
+                <tr><th>Número</th><th>Proveedor</th><th>Obra</th><th>Total</th><th>Estado</th><th>Recibido</th><th></th></tr>
+              </thead>
+              <tbody>
+                @for (row of ordenes(); track row.id) {
+                  <tr>
+                    <td>
+                      <p class="font-medium text-aicNavy">{{ row.numero || 'Sin número' }}</p>
+                      <p class="text-xs text-slate-500">{{ row.tipo }} · {{ date(row.fecha_emision) }}</p>
+                    </td>
+                    <td>{{ row.proveedor }}</td>
+                    <td>{{ row.obra || '—' }}</td>
+                    <td>{{ money(row.total) }}</td>
+                    <td><app-chip [tone]="ocTone(row.estado)" [label]="ocLabels[row.estado] || row.estado" /></td>
+                    <td>{{ number(row.recibido, 2) }} / {{ row.items }} ítem(s)</td>
+                    <td class="text-right">
+                      @if (row.estado !== 'RECIBIDA' && row.estado !== 'ANULADA' && canManage()) {
+                        <div class="flex flex-wrap justify-end gap-2">
+                          @if (!row.aprobacion_id) {
+                            <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'oc-send-' + row.id" (click)="enviarOrden(row)">
+                              Enviar
+                            </button>
+                          }
+                          <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'oc-receive-' + row.id" (click)="recibirOrden(row)">
+                            Recibir
+                          </button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('almacen') {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2 text-xs text-slate-500">
+          <span class="rounded-full bg-slate-100 px-3 py-1">{{ stock().length }} registro(s) de stock</span>
+          <span class="rounded-full bg-slate-100 px-3 py-1">{{ kardex().length }} movimiento(s) recientes</span>
+        </div>
+        @if (canManage()) {
+          <button type="button" class="btn-primary btn-sm" (click)="openMovForm()">
+            <mat-icon class="!h-4 !w-4 !text-base">swap_horiz</mat-icon>
+            Registrar movimiento
+          </button>
+        }
+      </div>
+
+      @if (showMovForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Movimiento de almacén</h2>
+              <p class="text-xs text-slate-500">La salida a una partida genera costo de obra; el ingreso actualiza el costo promedio.</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showMovForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label">Tipo</label>
+              <select class="field" [(ngModel)]="movForm.tipo">
+                @for (tipo of tiposMov; track tipo) {
+                  <option [value]="tipo">{{ movLabels[tipo] }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Insumo</label>
+              <select class="field" [(ngModel)]="movForm.insumo_id">
+                <option value="">Selecciona insumo</option>
+                @for (insumo of insumos(); track insumo.id) {
+                  <option [value]="insumo.id">{{ insumo.codigo }} · {{ insumo.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Cantidad</label>
+              <input type="number" min="0" step="0.01" class="field" [(ngModel)]="movForm.cantidad" />
+            </div>
+            <div>
+              <label class="label">Costo unitario (S/)</label>
+              <input type="number" min="0" step="0.01" class="field" [(ngModel)]="movForm.costo_unitario" />
+            </div>
+            <div>
+              <label class="label">Almacén origen</label>
+              <select class="field" [(ngModel)]="movForm.almacen_origen_id">
+                <option value="">Sin origen</option>
+                @for (almacen of almacenes(); track almacen.id) {
+                  <option [value]="almacen.id">{{ almacen.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Almacén destino</label>
+              <select class="field" [(ngModel)]="movForm.almacen_destino_id">
+                <option value="">Sin destino</option>
+                @for (almacen of almacenes(); track almacen.id) {
+                  <option [value]="almacen.id">{{ almacen.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Obra / centro de costo</label>
+              <select class="field" [(ngModel)]="movForm.obra_id">
+                <option value="">Sin obra</option>
+                @for (obra of obras(); track obra.id) {
+                  <option [value]="obra.id">{{ obra.title }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label">Fecha</label>
+              <input type="date" class="field" [(ngModel)]="movForm.fecha" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label">Guía</label>
+              <input class="field" [(ngModel)]="movForm.guia" placeholder="Opcional" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label">Observación</label>
+              <input class="field" [(ngModel)]="movForm.observacion" placeholder="Opcional" />
+            </div>
+          </div>
+          <div class="flex justify-end border-t border-line px-5 py-4">
+            <button type="button" class="btn-primary" [disabled]="busy() === 'mov-create'" (click)="createMov()">
+              {{ busy() === 'mov-create' ? 'Registrando...' : 'Registrar movimiento' }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (stockMinimo().length > 0) {
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Alertas de stock mínimo</h2>
+              <p class="text-xs text-slate-500">Insumos en punto de pedido o por debajo del mínimo.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Insumo</th><th>Stock total</th><th>Mínimo</th><th>Punto pedido</th><th>Nivel</th></tr></thead>
+              <tbody>
+                @for (row of stockMinimo(); track row.insumo_id) {
+                  <tr>
+                    <td>{{ row.codigo }} · {{ row.nombre }}</td>
+                    <td>{{ number(row.stock_total, 4) }} {{ row.unidad }}</td>
+                    <td>{{ number(row.stock_minimo, 4) }}</td>
+                    <td>{{ number(row.punto_pedido, 4) }}</td>
+                    <td><app-chip [tone]="stockTone(row.nivel)" [label]="row.nivel" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel overflow-hidden">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Stock por almacén</h2>
+            <p class="text-xs text-slate-500">Cantidad, costo promedio y valorización actual.</p>
+          </div>
+        </div>
+        @if (stock().length === 0) {
+          <p class="px-5 py-10 text-center text-sm text-slate-500">Sin stock registrado todavía.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Almacén</th><th>Insumo</th><th>Cantidad</th><th>Costo prom.</th><th>Valor</th><th></th></tr></thead>
+              <tbody>
+                @for (row of stock(); track row.id) {
+                  <tr>
+                    <td>{{ row.almacen }}</td>
+                    <td>{{ row.insumo_codigo }} · {{ row.insumo }}</td>
+                    <td>{{ number(row.cantidad, 4) }} {{ row.unidad }}</td>
+                    <td>{{ money(row.costo_promedio) }}</td>
+                    <td>{{ money(row.valor_total) }}</td>
+                    <td>
+                      @if (row.alerta_stock) {
+                        <app-chip tone="warn" label="Bajo mínimo" />
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="rise panel overflow-hidden">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Kardex reciente</h2>
+            <p class="text-xs text-slate-500">Últimos 300 movimientos, con saldo de cantidad y valor.</p>
+          </div>
+        </div>
+        @if (kardex().length === 0) {
+          <p class="px-5 py-10 text-center text-sm text-slate-500">Sin movimientos registrados.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>Fecha</th><th>Almacén</th><th>Insumo</th><th>Tipo</th><th>Cantidad</th><th>Costo</th><th>Saldo</th></tr></thead>
+              <tbody>
+                @for (row of kardex(); track row.id) {
+                  <tr>
+                    <td>{{ date(row.fecha) }}</td>
+                    <td>{{ row.almacen }}</td>
+                    <td>{{ row.insumo_codigo }} · {{ row.insumo }}</td>
+                    <td>{{ movLabels[row.tipo] || row.tipo }}</td>
+                    <td>{{ number(row.cantidad, 4) }}</td>
+                    <td>{{ money(row.costo_total) }}</td>
+                    <td>{{ number(row.saldo_cantidad, 4) }} · {{ money(row.saldo_valor) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('herramientas') {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-slate-500">{{ herramientas().length }} herramienta(s) registrada(s)</p>
+        @if (canManage()) {
+          <button type="button" class="btn-primary btn-sm" (click)="openToolForm()">
+            <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+            Nueva herramienta
+          </button>
+        }
+      </div>
+
+      @if (showToolForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Registrar herramienta</h2></div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showToolForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div><label class="label">Código</label><input class="field" [(ngModel)]="toolForm.codigo" placeholder="HRR-001" /></div>
+            <div class="sm:col-span-2"><label class="label">Nombre</label><input class="field" [(ngModel)]="toolForm.nombre" placeholder="Taladro percutor" /></div>
+            <div><label class="label">Costo (S/)</label><input type="number" min="0" step="0.01" class="field" [(ngModel)]="toolForm.costo" /></div>
+            <div><label class="label">Marca</label><input class="field" [(ngModel)]="toolForm.marca" /></div>
+            <div><label class="label">Modelo</label><input class="field" [(ngModel)]="toolForm.modelo" /></div>
+            <div><label class="label">Serie</label><input class="field" [(ngModel)]="toolForm.serie" /></div>
+            <div class="sm:col-span-2"><label class="label">Observación</label><input class="field" [(ngModel)]="toolForm.observacion" /></div>
+          </div>
+          <div class="flex justify-end border-t border-line px-5 py-4">
+            <button type="button" class="btn-primary" [disabled]="busy() === 'tool-create'" (click)="createTool()">Guardar herramienta</button>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Entregar herramienta</h2>
+            <p class="text-xs text-slate-500">La entrega cambia el estado a prestada; la devolución lo libera.</p>
+          </div>
+        </div>
+        <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <label class="label">Herramienta</label>
+            <select class="field" [(ngModel)]="deliveryForm.herramienta_id">
+              <option value="">Selecciona</option>
+              @for (tool of herramientas(); track tool.id) {
+                <option [value]="tool.id" [disabled]="tool.estado !== 'DISPONIBLE'">{{ tool.codigo }} · {{ tool.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="label">Trabajador</label>
+            <select class="field" [(ngModel)]="deliveryForm.trabajador_id">
+              <option value="">Selecciona</option>
+              @for (worker of trabajadores(); track worker.id) {
+                <option [value]="worker.id">{{ worker.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="label">Obra</label>
+            <select class="field" [(ngModel)]="deliveryForm.obra_id">
+              <option [ngValue]="null">Selecciona</option>
+              @for (obra of obras(); track obra.id) {
+                <option [ngValue]="obra.id">{{ obra.title }}</option>
+              }
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="button" class="btn-primary w-full" [disabled]="busy() === 'tool-deliver'" (click)="entregar()">Entregar</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid gap-4 xl:grid-cols-2">
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head"><h2 class="panel-title">Inventario de herramientas</h2></div>
+          @if (herramientas().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Sin herramientas registradas.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Código</th><th>Herramienta</th><th>Costo</th><th>Estado</th></tr></thead>
+                <tbody>
+                  @for (row of herramientas(); track row.id) {
+                    <tr>
+                      <td>{{ row.codigo }}</td>
+                      <td>{{ row.nombre }}</td>
+                      <td>{{ money(row.costo) }}</td>
+                      <td><app-chip [tone]="toolTone(row.estado)" [label]="row.estado" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="rise panel overflow-hidden">
+          <div class="panel-head"><h2 class="panel-title">Entregas</h2></div>
+          @if (entregas().length === 0) {
+            <p class="px-5 py-10 text-center text-sm text-slate-500">Sin entregas registradas.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Herramienta</th><th>Trabajador</th><th>Obra</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                  @for (row of entregas(); track row.id) {
+                    <tr>
+                      <td>{{ row.codigo }} · {{ row.herramienta }}</td>
+                      <td>{{ row.trabajador }}</td>
+                      <td>{{ row.obra }}</td>
+                      <td><app-chip [tone]="row.estado === 'DEVUELTA' ? 'ok' : row.estado === 'PERDIDA' ? 'bad' : 'warn'" [label]="row.estado" /></td>
+                      <td class="text-right">
+                        @if (row.estado === 'PRESTADA' && canManage()) {
+                          <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'tool-return-' + row.id" (click)="devolver(row)">Devolver</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+
+    @case ('proveedores') {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-slate-500">{{ proveedores().length }} proveedor(es) registrado(s)</p>
+        @if (canManage()) {
+          <button type="button" class="btn-primary btn-sm" (click)="openProviderForm()">
+            <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+            Nuevo proveedor
+          </button>
+        }
+      </div>
+
+      @if (showProviderForm()) {
+        <section class="rise panel">
+          <div class="panel-head">
+            <div><h2 class="panel-title">Registrar proveedor</h2></div>
+            <button type="button" class="btn-ghost btn-sm" (click)="showProviderForm.set(false)">Cancelar</button>
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div><label class="label">RUC</label><input class="field" [(ngModel)]="providerForm.ruc" maxlength="11" /></div>
+            <div class="sm:col-span-2"><label class="label">Razón social</label><input class="field" [(ngModel)]="providerForm.razon_social" /></div>
+            <div><label class="label">Tipo</label><input class="field" [(ngModel)]="providerForm.tipo" placeholder="EMPRESA" /></div>
+            <div><label class="label">Contacto</label><input class="field" [(ngModel)]="providerForm.contacto" /></div>
+            <div><label class="label">Teléfono</label><input class="field" [(ngModel)]="providerForm.telefono" /></div>
+            <div><label class="label">Email</label><input type="email" class="field" [(ngModel)]="providerForm.email" /></div>
+            <div><label class="label">Rubro</label><input class="field" [(ngModel)]="providerForm.rubro" /></div>
+            <div class="sm:col-span-2"><label class="label">Dirección</label><input class="field" [(ngModel)]="providerForm.direccion" /></div>
+            <div class="sm:col-span-2"><label class="label">Observación</label><input class="field" [(ngModel)]="providerForm.observacion" /></div>
+          </div>
+          <div class="flex justify-end border-t border-line px-5 py-4">
+            <button type="button" class="btn-primary" [disabled]="busy() === 'provider-create'" (click)="createProvider()">Guardar proveedor</button>
+          </div>
+        </section>
+      }
+
+      <section class="rise panel overflow-hidden">
+        <div class="panel-head"><h2 class="panel-title">Directorio</h2></div>
+        @if (proveedores().length === 0) {
+          <p class="px-5 py-10 text-center text-sm text-slate-500">Sin proveedores registrados.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="table">
+              <thead><tr><th>RUC</th><th>Razón social</th><th>Contacto</th><th>Teléfono</th><th>Rubro</th></tr></thead>
+              <tbody>
+                @for (row of proveedores(); track row.id) {
+                  <tr>
+                    <td>{{ row.ruc || '—' }}</td>
+                    <td>
+                      <p class="font-medium text-aicNavy">{{ row.razon_social }}</p>
+                      @if (row.nombre_comercial) { <p class="text-xs text-slate-500">{{ row.nombre_comercial }}</p> }
+                    </td>
+                    <td>{{ row.contacto || '—' }}</td>
+                    <td>{{ row.telefono || '—' }}</td>
+                    <td>{{ row.rubro || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

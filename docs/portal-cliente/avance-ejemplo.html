@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIC BIM · Portal del cliente · Avance de obra</title>
+  <style>
+    :root {
+      --ink: #11233b;
+      --muted: #61708a;
+      --line: #dfe6f0;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --brand: #0d6efd;
+      --ok: #1f9254;
+      --warn: #d97706;
+      --pending: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+    header { background: var(--ink); color: #fff; padding: 20px 28px; }
+    header .inner { max-width: 1080px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .logo { font-weight: 800; letter-spacing: .04em; }
+    .logo span { color: #7bb3ff; }
+    .tag { font-size: 12px; color: #c9d6ea; }
+    main { max-width: 1080px; margin: 24px auto 48px; padding: 0 20px; }
+    .breadcrumb { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    h2 { font-size: 17px; margin: 0 0 16px; }
+    .sub { color: var(--muted); margin: 0 0 24px; }
+    .notice { background: #e8f1ff; border: 1px solid #bcd6ff; color: #1b4f9c; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 22px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(17,35,59,.04); }
+    .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    .kpi .value { font-size: 30px; font-weight: 750; margin-top: 6px; }
+    .kpi .foot { color: var(--muted); font-size: 12px; }
+    .bar { height: 6px; background: #e8eef7; border-radius: 99px; margin-top: 10px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: var(--brand); }
+    .section { margin-top: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .done { background: #e6f6ec; color: var(--ok); }
+    .doing { background: #fff3e0; color: var(--warn); }
+    .todo { background: #eef2f7; color: var(--pending); }
+    .file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .file:last-child { border-bottom: 0; }
+    .file a { color: var(--brand); text-decoration: none; font-weight: 600; }
+    .file small { color: var(--muted); display: block; }
+    footer { max-width: 1080px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 12px; }
+    code { background: #eef2f7; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <div class="logo">AIC <span>BIM</span></div>
+    <div class="tag">Portal del cliente · Avance de obra y diseño</div>
+  </div>
+</header>
+
+<main>
+  <div class="breadcrumb">Proyectos / Obra demo / Avance</div>
+  <h1 id="obra">Avance de obra y diseño</h1>
+  <p class="sub" id="cliente">Cliente: — · Actualizado: —</p>
+
+  <div class="notice">
+    Vista de prueba. Los datos reales se leen de <code>public.publicaciones</code>
+    (snapshot congelado y aprobado por Gerencia). El archivo de avance se sirve
+    desde el bucket <code>entregables</code> mediante URL firmada.
+  </div>
+
+  <section class="grid" aria-label="Indicadores">
+    <div class="card kpi">
+      <div class="label">Avance físico</div>
+      <div class="value" id="fisico">42%</div>
+      <div class="bar"><i style="width:42%"></i></div>
+      <div class="foot">Estructura en ejecución</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Avance de diseño</div>
+      <div class="value" id="diseno">78%</div>
+      <div class="bar"><i style="width:78%"></i></div>
+      <div class="foot">Modelo BIM LOD 300</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Presupuesto aprobado</div>
+      <div class="value">S/ 1,250,000</div>
+      <div class="foot">IGV 18% · UIT 2026 S/ 5,500</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Ejecutado</div>
+      <div class="value">S/ 525,000</div>
+      <div class="foot">42% del presupuesto</div>
+    </div>
+  </section>
+
+  <section class="card section">
+    <h2>Hitos del proyecto</h2>
+    <table>
+      <thead><tr><th>Hito</th><th>Estado</th><th>Avance</th></tr></thead>
+      <tbody>
+        <tr><td>Modelado BIM LOD 300</td><td><span class="pill done">Completado</span></td><td>100%</td></tr>
+        <tr><td>Compatibilización de especialidades</td><td><span class="pill done">Completado</span></td><td>100%</td></tr>
+        <tr><td>Expediente técnico y metrados 5D</td><td><span class="pill doing">En curso</span></td><td>65%</td></tr>
+        <tr><td>Estructura — casco gris</td><td><span class="pill doing">En curso</span></td><td>30%</td></tr>
+        <tr><td>Instalaciones y acabados</td><td><span class="pill todo">Pendiente</span></td><td>0%</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card section">
+    <h2>Archivos publicados para el cliente</h2>
+    <div class="file">
+      <div>
+        <a href="#" id="archivo">avance-ejemplo.html</a>
+        <small>HTML · bucket entregables · ruta &lt;proyecto_id&gt;/portal/avance-ejemplo.html</small>
+      </div>
+      <span class="pill done">Publicado</span>
+    </div>
+  </section>
+</main>
+
+<footer>
+  AIC BIM · este archivo es una maqueta estática del portal. La versión definitiva
+  sustituirá los valores por el JSON de <code>publicaciones.snapshot_json</code>
+  y las rutas por URLs firmadas (Fase 5).
+</footer>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<div class="space-y-6">
+  <section class="panel rise overflow-hidden border-aicNavy/10">
+    <div class="grid lg:grid-cols-[1.8fr_1fr]">
+      <div class="relative overflow-hidden bg-aicNavy px-6 py-6 text-white sm:px-8">
+        <span class="grid-paper pointer-events-none absolute inset-0 opacity-80" aria-hidden="true"></span>
+        <p class="code relative !text-aicTealSoft">CONTROL DE CALIDAD</p>
+        <h1 class="relative mt-1 text-2xl font-semibold sm:text-3xl">Por aprobar</h1>
+        <p class="relative mt-2 max-w-2xl text-sm text-white/65">
+          Revisa, observa y aprueba documentos. Nadie aprueba lo que creó, salvo Gerencia.
+          Las aprobaciones sin conexión quedan pendientes hasta sincronizar.
+        </p>
+
+        <div class="relative mt-5 flex flex-wrap gap-2 text-xs">
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-white/80">
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            {{ counts().revision }} en revisión
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-white/80">
+            <span class="h-2 w-2 rounded-full bg-orange-300"></span>
+            {{ counts().tecnica }} en revisión técnica
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-white/80">
+            <span class="h-2 w-2 rounded-full bg-red-400"></span>
+            {{ counts().observado }} observados
+          </span>
+          <span class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-white/80">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            {{ counts().aprobado }} listos para publicar
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-center gap-4 bg-white px-6 py-6">
+        <div class="flex items-center gap-3">
+          <span class="grid h-11 w-11 place-items-center rounded-xl"
+                [class]="connectivity.online() ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
+            <mat-icon class="!h-5 !w-5 !text-xl">{{ connectivity.online() ? 'cloud_done' : 'cloud_off' }}</mat-icon>
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-aicNavy">
+              {{ connectivity.online() ? 'En línea' : 'Sin conexión' }}
+            </p>
+            <p class="text-xs leading-relaxed text-slate-500">
+              @if (connectivity.online()) {
+                Aprobar y observar se guardan en el servidor. Publicar congela el snapshot.
+              } @else {
+                Puedes aprobar y observar; quedará en cola hasta recuperar internet.
+              }
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn-ghost self-start" (click)="reload()" [disabled]="isLoading()">
+          <mat-icon class="!h-4 !w-4 !text-base">refresh</mat-icon>
+          Actualizar bandeja
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel rise p-4 sm:p-5" style="--i: 1">
+    <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="seg" role="tablist" aria-label="Filtrar por estado">
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === 'EN_REVISION'"
+                  (click)="setEstado('EN_REVISION')">
+            En revisión <span class="seg-count">{{ counts().revision }}</span>
+          </button>
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === 'REVISION_TECNICA'"
+                  (click)="setEstado('REVISION_TECNICA')">
+            Revisión técnica <span class="seg-count">{{ counts().tecnica }}</span>
+          </button>
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === 'OBSERVADO'"
+                  (click)="setEstado('OBSERVADO')">
+            Observados <span class="seg-count">{{ counts().observado }}</span>
+          </button>
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === 'APROBADO'"
+                  (click)="setEstado('APROBADO')">
+            Aprobados <span class="seg-count">{{ counts().aprobado }}</span>
+          </button>
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === 'todos'"
+                  (click)="setEstado('todos')">
+            Todos <span class="seg-count">{{ counts().total }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid gap-2 sm:grid-cols-[minmax(0,240px)_minmax(0,260px)_auto]">
+        <label class="relative block">
+          <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-4 !w-4 !text-base -translate-y-1/2 text-slate-400">search</mat-icon>
+          <input class="field pl-9" type="search" placeholder="Buscar documento u obra"
+                 [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        </label>
+        <select class="field" [ngModel]="entidad()" (ngModelChange)="setEntidad($event)">
+          <option value="todas">Todos los tipos</option>
+          @for (option of entityOptions(); track option.code) {
+            <option [value]="option.code">{{ option.label }}</option>
+          }
+        </select>
+        <button type="button" class="btn-ghost" (click)="clearFilters()">Limpiar</button>
+      </div>
+    </div>
+
+    @if (selectedRows().length > 0) {
+      <div class="mt-4 flex flex-col gap-3 rounded-xl border border-aicTeal/30 bg-aicTealSoft/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm text-aicNavy">
+          <span class="font-semibold">{{ selectedRows().length }}</span> documento(s) seleccionado(s).
+          El lote máximo es {{ bulkLimit }}.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-ghost btn-sm" (click)="clearSelection()" [disabled]="bulkBusy()">Quitar selección</button>
+          <button type="button" class="btn-primary btn-sm" (click)="approveSelected()" [disabled]="bulkBusy()">
+            <mat-icon class="!h-4 !w-4 !text-base">done_all</mat-icon>
+            {{ bulkBusy() ? 'Aprobando…' : 'Aprobar lote' }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (isLoading()) {
+    <section class="space-y-3">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="panel h-32 animate-pulse bg-slate-100/80"></div>
+      }
+    </section>
+  } @else if (filtered().length === 0) {
+    <section class="panel rise grid place-items-center px-6 py-16 text-center" style="--i: 2">
+      <span class="grid h-14 w-14 place-items-center rounded-2xl bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-7 !w-7 !text-3xl">verified</mat-icon>
+      </span>
+      <h2 class="mt-4 text-base font-semibold text-aicNavy">
+        {{ estado() === 'EN_REVISION' || estado() === 'REVISION_TECNICA' ? 'No hay documentos pendientes' : 'Sin documentos en este filtro' }}
+      </h2>
+      <p class="mt-1 max-w-md text-sm text-slate-500">
+        Cuando un documento se envíe a revisión aparecerá aquí, ordenado del más antiguo al más reciente.
+      </p>
+    </section>
+  } @else {
+    <section class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-500">
+          <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-aicTeal focus:ring-aicTeal"
+                 [checked]="allVisibleSelected()"
+                 (change)="toggleAll($any($event.target).checked)" />
+          Seleccionar visibles para lote
+        </label>
+        <p class="text-xs text-slate-500">{{ filtered().length }} documento(s)</p>
+      </div>
+
+      @for (row of filtered(); track row.id; let i = $index) {
+        <article class="panel rise overflow-hidden" [style.--i]="i + 2">
+          <div class="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="flex min-w-0 gap-3">
+              <div class="pt-1">
+                <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-aicTeal focus:ring-aicTeal"
+                       [checked]="isSelected(row)"
+                       [disabled]="row.estado !== 'EN_REVISION' || !canApprove(row)"
+                       (change)="toggleSelection(row, $any($event.target).checked)" />
+              </div>
+
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <app-chip [tone]="stateTone(row.estado)" [label]="stateLabels[row.estado]" />
+                  <span class="chip chip-neutral">{{ entityLabel(row) }}</span>
+                  <span class="code">v{{ row.version }}</span>
+                  <span class="inline-flex items-center gap-1 text-xs text-slate-500">
+                    <mat-icon class="!h-3.5 !w-3.5 !text-sm">apartment</mat-icon>
+                    {{ contextLabel(row) }}
+                  </span>
+                </div>
+
+                <h2 class="mt-2 truncate text-[15px] font-semibold text-aicNavy">
+                  <a [routerLink]="targetLink(row)" [queryParams]="targetQuery(row)" class="hover:text-aicTealDeep hover:underline">
+                    {{ row.titulo || (entityLabel(row) + ' · ' + row.entidad_id) }} ↗
+                  </a>
+                </h2>
+
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <span class="inline-flex items-center gap-1">
+                    <mat-icon class="!h-3.5 !w-3.5 !text-sm">person</mat-icon>
+                    {{ row.solicitante_nombre || 'Usuario' }}
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <mat-icon class="!h-3.5 !w-3.5 !text-sm">schedule</mat-icon>
+                    {{ row.solicitado_en ? ago(row.solicitado_en) : 'Sin enviar' }}
+                  </span>
+                  <span class="code">{{ row.entidad_id }}</span>
+                </p>
+
+                @if (row.comentario) {
+                  <p class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                    {{ row.comentario }}
+                  </p>
+                }
+
+                @if (row.estado === 'APROBADO' && !canPublish(row)) {
+                  <p class="mt-2 inline-flex items-center gap-1.5 text-xs text-amber-700">
+                    <mat-icon class="!h-4 !w-4 !text-base">hourglass_top</mat-icon>
+                    Aprobado. Pendiente de publicación por Gerencia.
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+              @if (canReviewTechnica(row)) {
+                <button type="button" class="btn-primary btn-sm" (click)="reviewTechnica(row, true)" [disabled]="busyId() === row.id">
+                  <mat-icon class="!h-4 !w-4 !text-base">verified</mat-icon>
+                  Visto bueno técnico
+                </button>
+                <button type="button" class="btn-ghost btn-sm" (click)="reviewTechnica(row, false)" [disabled]="busyId() === row.id">
+                  <mat-icon class="!h-4 !w-4 !text-base">rate_review</mat-icon>
+                  Observar técnica
+                </button>
+              }
+
+              @if (canApprove(row)) {
+                <button type="button" class="btn-primary btn-sm" (click)="approve(row)" [disabled]="busyId() === row.id">
+                  <mat-icon class="!h-4 !w-4 !text-base">check</mat-icon>
+                  {{ busyId() === row.id ? 'Aprobando…' : 'Aprobar' }}
+                </button>
+                <button type="button" class="btn-ghost btn-sm" (click)="openObservation(row)" [disabled]="busyId() === row.id">
+                  <mat-icon class="!h-4 !w-4 !text-base">rate_review</mat-icon>
+                  Observar
+                </button>
+              }
+
+              @if (canPublish(row)) {
+                <button type="button" class="btn-primary btn-sm" (click)="publish(row)"
+                        [disabled]="busyId() === row.id || !connectivity.online()"
+                        [title]="connectivity.online() ? 'Publicar snapshot congelado' : 'Publicar exige conexión'">
+                  <mat-icon class="!h-4 !w-4 !text-base">publish</mat-icon>
+                  {{ busyId() === row.id ? 'Publicando…' : 'Publicar' }}
+                </button>
+              }
+
+              @if (canAnnul(row)) {
+                <button type="button" class="btn-danger btn-sm" (click)="annul(row)" [disabled]="busyId() === row.id">
+                  <mat-icon class="!h-4 !w-4 !text-base">block</mat-icon>
+                  Anular
+                </button>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (observationTarget(); as target) {
+  <div class="drawer-backdrop fixed inset-0 z-50 flex items-end justify-center bg-aicNavy/40 p-0 sm:items-center sm:p-6"
+       role="presentation" (click)="closeObservation()">
+    <section class="drawer-panel max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+             role="dialog" aria-modal="true" aria-labelledby="observation-title" (click)="$event.stopPropagation()">
+      <header class="flex items-start justify-between gap-3">
+        <div>
+          <p class="code">OBSERVACIÓN</p>
+          <h2 id="observation-title" class="mt-1 text-lg font-semibold text-aicNavy">Observar documento</h2>
+          <p class="mt-1 text-sm text-slate-500">{{ target.titulo || target.entidad_id }}</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeObservation()" aria-label="Cerrar">
+          <mat-icon>close</mat-icon>
+        </button>
+      </header>
+
+      <div class="mt-5 space-y-4">
+        <label class="block">
+          <span class="label">Comentario general *</span>
+          <textarea class="field min-h-[88px]" rows="3" maxlength="800"
+                    placeholder="Explica qué debe corregir el autor antes de volver a enviar."
+                    [(ngModel)]="observationComment"></textarea>
+          <span class="hint">Mínimo 5 caracteres. El autor verá esta observación en su documento.</span>
+        </label>
+
+        <div>
+          <div class="mb-2 flex items-center justify-between">
+            <span class="label !mb-0">Observaciones por sección o campo</span>
+            <button type="button" class="link text-xs" (click)="addObservationDraft()">+ Añadir línea</button>
+          </div>
+
+          <div class="space-y-2">
+            @for (draft of observationDrafts; track $index; let i = $index) {
+              <div class="grid gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_auto]">
+                <input class="field" type="text" maxlength="120" placeholder="Sección o campo"
+                       [(ngModel)]="draft.seccion_o_campo" />
+                <input class="field" type="text" maxlength="300" placeholder="Texto de la observación"
+                       [(ngModel)]="draft.texto" />
+                <button type="button" class="btn-ghost btn-sm" (click)="removeObservationDraft(i)" aria-label="Quitar observación">
+                  <mat-icon class="!h-4 !w-4 !text-base">delete</mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (observationError()) {
+          <p class="form-error">{{ observationError() }}</p>
+        }
+      </div>
+
+      <footer class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-xs text-slate-500">
+          Al observar, el documento vuelve al autor y no se publica.
+        </p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-ghost" (click)="closeObservation()" [disabled]="observationBusy()">Cancelar</button>
+          <button type="button" class="btn-primary" (click)="submitObservation()" [disabled]="observationBusy()">
+            <mat-icon class="!h-4 !w-4 !text-base">rate_review</mat-icon>
+            {{ observationBusy() ? 'Guardando…' : 'Registrar observación' }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+}

@@ -1,0 +1,1032 @@
+<div class="space-y-5">
+  @if (isLoading()) {
+    <div class="space-y-4">
+      <div class="skeleton h-28 !rounded-2xl"></div>
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton h-24 !rounded-2xl"></div> }
+      </div>
+      <div class="skeleton h-80 !rounded-2xl"></div>
+    </div>
+  } @else if (loadingError()) {
+    <section class="panel px-6 py-14 text-center">
+      <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-700">
+        <mat-icon class="!h-7 !w-7 !text-3xl">error_outline</mat-icon>
+      </span>
+      <p class="mt-4 text-sm font-medium text-aicNavy">{{ loadingError() }}</p>
+      <a routerLink="/maquinaria" class="btn-ghost btn-sm mt-4">Volver a maquinaria</a>
+    </section>
+  } @else if (equipo(); as e) {
+    <div class="rise flex flex-wrap items-start justify-between gap-4">
+      <div class="flex min-w-0 items-start gap-3">
+        <a routerLink="/maquinaria" class="icon-btn mt-0.5 shrink-0" aria-label="Volver a maquinaria">
+          <mat-icon>arrow_back</mat-icon>
+        </a>
+        <div class="min-w-0">
+          <p class="code">{{ e.codigo_interno || e.codigo }}</p>
+          <h1 class="mt-0.5 text-2xl font-semibold leading-tight text-aicNavy">{{ e.nombre }}</h1>
+          <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            <mat-icon class="!h-4 !w-4 !text-base text-slate-400">precision_manufacturing</mat-icon>
+            {{ e.marca || 'Sin marca' }} {{ e.modelo || '' }}
+            @if (e.placa) {
+              <span class="text-slate-300">/</span>
+              <span class="code !text-xs !text-ink">{{ e.placa }}</span>
+            }
+            <span class="text-slate-300">/</span>
+            <span>{{ propiedadLabels[e.propiedad] }}</span>
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <app-chip [tone]="tone(e.estado)" [label]="label(e.estado)" />
+        @if (asignacionActiva(); as activa) {
+          <app-chip tone="teal" [label]="modalidadLabels[activa.modalidad]" />
+        }
+        @if (canParte()) {
+          <button type="button" class="btn-primary btn-sm" (click)="showParteForm() ? showParteForm.set(false) : openParteForm()">
+            <mat-icon class="!h-4 !w-4 !text-base">assignment_add</mat-icon>
+            Parte diario
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (!online()) {
+      <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+        Sin conexión. La ficha y los partes guardados están disponibles; aprobar partes y subir archivos requiere internet.
+      </p>
+    }
+
+    @if (dataWarning()) {
+      <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+        {{ dataWarning() }}
+      </p>
+    }
+
+    <section class="rise grid gap-3 sm:grid-cols-2 xl:grid-cols-4" style="--i: 1">
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Lectura del medidor</p>
+        <p class="figure mt-1 text-2xl">
+          {{ number(e.lectura_actual) }}
+          <span class="text-sm font-medium text-slate-400">{{ e.tipo_medidor === 'HOROMETRO' ? 'h' : e.tipo_medidor === 'KILOMETRAJE' ? 'km' : 'd' }}</span>
+        </p>
+        <p class="mt-1 text-[11px] text-slate-400">{{ e.tipo_medidor }}</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Costo por hora</p>
+        <p class="figure mt-1 text-2xl">{{ money(e.costo_hora) }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">Tarifa interna {{ money(e.tarifa_interna_hora) }}</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Asignación actual</p>
+        <p class="mt-1 truncate text-sm font-semibold text-aicNavy">
+          {{ asignacionActiva() ? (asignacionActiva()?.obra ? obraLabel(asignacionActiva()?.obra) : (asignacionActiva()?.cliente ? clienteLabel(asignacionActiva()?.cliente) : 'Alquiler')) : 'Sin asignación' }}
+        </p>
+        <p class="mt-1 text-[11px] text-slate-400">
+          {{ asignacionActiva() ? modalidadLabels[asignacionActiva()!.modalidad] : 'Disponible para asignar' }}
+        </p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-xs font-medium text-slate-500">Pendientes</p>
+        <p class="figure mt-1 text-2xl">{{ documentosVencidos() + ordenesAbiertas() }}</p>
+        <p class="mt-1 text-[11px] text-slate-400">{{ documentosVencidos() }} doc. vencido(s) · {{ ordenesAbiertas() }} OT abierta(s)</p>
+      </div>
+    </section>
+
+    <nav class="rise flex gap-1 overflow-x-auto border-b border-line" style="--i: 2" aria-label="Secciones del equipo">
+      @for (tab of tabs; track tab.key) {
+        <button type="button"
+                class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+                [class]="activeTab() === tab.key ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+                [attr.aria-current]="activeTab() === tab.key ? 'page' : null"
+                (click)="setTab(tab.key)">
+          <mat-icon class="!h-4 !w-4 !text-base">{{ tab.icon }}</mat-icon>
+          {{ tab.label }}
+        </button>
+      }
+    </nav>
+
+    @switch (activeTab()) {
+      @case ('ficha') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Datos del equipo</h2>
+              <p class="text-xs text-slate-500">Identificación, propiedad, tarifas y costos internos.</p>
+            </div>
+            @if (canManage()) {
+              <button type="button" class="btn-primary btn-sm" [disabled]="busy() === 'equipo'" (click)="saveEquipo()">
+                {{ busy() === 'equipo' ? 'Guardando...' : 'Guardar cambios' }}
+              </button>
+            }
+          </div>
+          <div class="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div>
+              <label class="label" for="f-code">Código</label>
+              <input id="f-code" class="field" [(ngModel)]="equipoForm.codigo" />
+            </div>
+            <div>
+              <label class="label" for="f-internal">Código interno</label>
+              <input id="f-internal" class="field" [(ngModel)]="equipoForm.codigo_interno" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label" for="f-name">Nombre</label>
+              <input id="f-name" class="field" [(ngModel)]="equipoForm.nombre" />
+            </div>
+            <div>
+              <label class="label" for="f-type">Tipo</label>
+              <select id="f-type" class="field" [(ngModel)]="equipoForm.tipo">
+                <option value="">Sin tipo</option>
+                @for (item of tiposEquipo; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="f-class">Clase</label>
+              <input id="f-class" class="field" [(ngModel)]="equipoForm.clase" />
+            </div>
+            <div>
+              <label class="label" for="f-brand">Marca</label>
+              <input id="f-brand" class="field" [(ngModel)]="equipoForm.marca" />
+            </div>
+            <div>
+              <label class="label" for="f-model">Modelo</label>
+              <input id="f-model" class="field" [(ngModel)]="equipoForm.modelo" />
+            </div>
+            <div>
+              <label class="label" for="f-year">Año</label>
+              <input id="f-year" type="number" min="1900" max="2100" class="field" [(ngModel)]="equipoForm.anio" />
+            </div>
+            <div>
+              <label class="label" for="f-serie">Serie / chasis</label>
+              <input id="f-serie" class="field" [(ngModel)]="equipoForm.serie_chasis" />
+            </div>
+            <div>
+              <label class="label" for="f-plate">Placa</label>
+              <input id="f-plate" class="field" [(ngModel)]="equipoForm.placa" />
+            </div>
+            <div>
+              <label class="label" for="f-owner">Propiedad</label>
+              <select id="f-owner" class="field" [(ngModel)]="equipoForm.propiedad">
+                @for (item of propiedades; track item) {
+                  <option [value]="item">{{ propiedadLabels[item] }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="f-provider">Proveedor</label>
+              <select id="f-provider" class="field" [(ngModel)]="equipoForm.proveedor_id">
+                <option value="">Sin proveedor</option>
+                @for (item of proveedores(); track item.id) {
+                  <option [value]="item.id">{{ item.razon_social }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="f-value">Valor de adquisición (S/)</label>
+              <input id="f-value" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.valor_adquisicion" />
+            </div>
+            <div>
+              <label class="label" for="f-life">Vida útil (años)</label>
+              <input id="f-life" type="number" min="0" class="field" [(ngModel)]="equipoForm.vida_util" />
+            </div>
+            <div>
+              <label class="label" for="f-meter">Medidor</label>
+              <select id="f-meter" class="field" [(ngModel)]="equipoForm.tipo_medidor">
+                @for (item of medidores; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="f-reading">Lectura actual</label>
+              <input id="f-reading" type="number" min="0" step="0.1" class="field" [(ngModel)]="equipoForm.lectura_actual" />
+            </div>
+            <div>
+              <label class="label" for="f-status">Estado</label>
+              <select id="f-status" class="field" [(ngModel)]="equipoForm.estado">
+                @for (item of equipoEstados; track item) {
+                  <option [value]="item">{{ labels[item] }}</option>
+                }
+              </select>
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" [(ngModel)]="equipoForm.activo" />
+                Equipo activo
+              </label>
+            </div>
+
+            <div class="sm:col-span-2 xl:col-span-4">
+              <p class="mt-2 border-t border-line pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Tarifas y costos</p>
+            </div>
+            <div>
+              <label class="label" for="f-internal-rate">Tarifa interna (S/ h)</label>
+              <input id="f-internal-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_interna_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-commercial-rate">Tarifa comercial (S/ h)</label>
+              <input id="f-commercial-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_comercial_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-day-rate">Tarifa comercial (S/ día)</label>
+              <input id="f-day-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.tarifa_comercial_dia" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-operator-cost">Costo operador (S/ h)</label>
+              <input id="f-operator-cost" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.costo_operador_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-fuel-cost">Costo combustible (S/ h)</label>
+              <input id="f-fuel-cost" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.costo_combustible_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-maint-cost">Costo mantenimiento (S/ h)</label>
+              <input id="f-maint-cost" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.costo_mantenimiento_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-dep-cost">Costo depreciación (S/ h)</label>
+              <input id="f-dep-cost" type="number" min="0" step="0.01" class="field" [(ngModel)]="equipoForm.costo_depreciacion_hora" [disabled]="!isGerente()" />
+            </div>
+            <div>
+              <label class="label" for="f-hour-cost">Costo total por hora</label>
+              <p class="field flex items-center bg-slate-50 font-semibold text-aicNavy">{{ money(e.costo_hora) }}</p>
+            </div>
+          </div>
+        </section>
+      }
+
+      @case ('documentos') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Documentos del equipo</h2>
+              <p class="text-xs text-slate-500">SOAT, revisión técnica, seguros y permisos con control de vencimiento.</p>
+            </div>
+            @if (canManage()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showDocForm() ? showDocForm.set(false) : openDocForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">upload_file</mat-icon>
+                {{ showDocForm() ? 'Cancelar' : 'Agregar documento' }}
+              </button>
+            }
+          </div>
+
+          @if (showDocForm()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div>
+                <label class="label" for="doc-type">Tipo</label>
+                <select id="doc-type" class="field" [(ngModel)]="docForm.tipo">
+                  @for (item of documentoTipos; track item) {
+                    <option [value]="item">{{ item }}</option>
+                  }
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="doc-name">Nombre</label>
+                <input id="doc-name" class="field" [(ngModel)]="docForm.nombre" placeholder="SOAT 2026" />
+              </div>
+              <div>
+                <label class="label" for="doc-number">Número</label>
+                <input id="doc-number" class="field" [(ngModel)]="docForm.numero_documento" />
+              </div>
+              <div>
+                <label class="label" for="doc-entity">Entidad emisora</label>
+                <input id="doc-entity" class="field" [(ngModel)]="docForm.entidad_emisora" />
+              </div>
+              <div>
+                <label class="label" for="doc-file">Archivo</label>
+                <input id="doc-file" type="file" class="field" (change)="onDocFile($event)" />
+              </div>
+              <div>
+                <label class="label" for="doc-from">Emisión</label>
+                <input id="doc-from" type="date" class="field" [(ngModel)]="docForm.fecha_emision" />
+              </div>
+              <div>
+                <label class="label" for="doc-until">Vencimiento</label>
+                <input id="doc-until" type="date" class="field" [(ngModel)]="docForm.fecha_vencimiento" />
+              </div>
+              <div class="flex items-end pb-2">
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                  <input type="checkbox" [(ngModel)]="docForm.obligatorio" />
+                  Obligatorio
+                </label>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="doc-obs">Observación</label>
+                <input id="doc-obs" class="field" [(ngModel)]="docForm.observacion" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'documento'" (click)="createDocumento()">
+                  {{ busy() === 'documento' ? 'Guardando...' : 'Guardar documento' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (documentos().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Sin documentos registrados.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Documento</th>
+                    <th>Vencimiento</th>
+                    <th>Obligatorio</th>
+                    <th>Archivo</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of documentos(); track row.id) {
+                    <tr>
+                      <td><app-chip tone="neutral" [label]="row.tipo" /></td>
+                      <td>
+                        <p class="font-medium text-aicNavy">{{ row.nombre }}</p>
+                        <p class="text-xs text-slate-500">{{ row.numero_documento || 'Sin número' }}</p>
+                      </td>
+                      <td>
+                        <span [class.text-red-700]="isVencido(row.fecha_vencimiento)">
+                          {{ row.fecha_vencimiento || 'Sin vencimiento' }}
+                        </span>
+                      </td>
+                      <td>{{ row.obligatorio ? 'Sí' : 'No' }}</td>
+                      <td>
+                        @if (row.storage_path) {
+                          <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'open-' + row.id" (click)="openDocumento(row)">Ver</button>
+                        } @else {
+                          <span class="text-xs text-slate-400">Sin archivo</span>
+                        }
+                      </td>
+                      <td class="text-right">
+                        @if (canManage()) {
+                          <button type="button" class="btn-ghost btn-sm text-red-700" [disabled]="busy() === 'doc-' + row.id" (click)="deleteDocumento(row)">Eliminar</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('asignaciones') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Asignaciones del equipo</h2>
+              <p class="text-xs text-slate-500">Uso interno en obra o alquiler a terceros, con tarifa y vigencia.</p>
+            </div>
+            @if (canManage()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showAsigForm() ? showAsigForm.set(false) : openAsignacionForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                {{ showAsigForm() ? 'Cancelar' : 'Nueva asignación' }}
+              </button>
+            }
+          </div>
+
+          @if (showAsigForm()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div>
+                <label class="label" for="asig-modalidad">Modalidad</label>
+                <select id="asig-modalidad" class="field" [(ngModel)]="asigForm.modalidad">
+                  @for (item of modalidades; track item) {
+                    <option [value]="item">{{ modalidadLabels[item] }}</option>
+                  }
+                </select>
+              </div>
+              @if (asigForm.modalidad !== 'ALQUILER_TERCERO') {
+                <div>
+                  <label class="label" for="asig-obra">Obra</label>
+                  <select id="asig-obra" class="field" [(ngModel)]="asigForm.obra_id">
+                    <option value="">Selecciona una obra</option>
+                    @for (item of obras(); track item.id) {
+                      <option [value]="item.id">{{ obraLabel(item) }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              @if (asigForm.modalidad === 'ALQUILER_TERCERO') {
+                <div>
+                  <label class="label" for="asig-client">Cliente</label>
+                  <select id="asig-client" class="field" [(ngModel)]="asigForm.cliente_id">
+                    <option value="">Selecciona un cliente</option>
+                    @for (item of clientes(); track item.id) {
+                      <option [value]="item.id">{{ clienteLabel(item) }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              @if (asigForm.modalidad === 'ALQUILER_RECIBIDO') {
+                <div>
+                  <label class="label" for="asig-provider">Proveedor</label>
+                  <select id="asig-provider" class="field" [(ngModel)]="asigForm.proveedor_id">
+                    <option value="">Selecciona un proveedor</option>
+                    @for (item of proveedores(); track item.id) {
+                      <option [value]="item.id">{{ item.razon_social }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div>
+                <label class="label" for="asig-operator">Operador</label>
+                <select id="asig-operator" class="field" [(ngModel)]="asigForm.operador_id">
+                  <option value="">Sin operador</option>
+                  @for (item of operadores(); track item.id) {
+                    <option [value]="item.id">{{ item.nombre }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="asig-start">Inicio</label>
+                <input id="asig-start" type="date" class="field" [(ngModel)]="asigForm.fecha_inicio" />
+              </div>
+              <div>
+                <label class="label" for="asig-end">Fin previsto</label>
+                <input id="asig-end" type="date" class="field" [(ngModel)]="asigForm.fecha_fin_prevista" />
+              </div>
+              <div>
+                <label class="label" for="asig-rate">Tarifa (S/ unidad)</label>
+                <input id="asig-rate" type="number" min="0" step="0.01" class="field" [(ngModel)]="asigForm.tarifa_unidad" />
+              </div>
+              <div class="flex items-end gap-4 pb-2">
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                  <input type="checkbox" [(ngModel)]="asigForm.con_operador" />
+                  Con operador
+                </label>
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                  <input type="checkbox" [(ngModel)]="asigForm.con_combustible" />
+                  Con combustible
+                </label>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="asig-obs">Observación</label>
+                <input id="asig-obs" class="field" [(ngModel)]="asigForm.observacion" />
+              </div>
+              @if (isGerente()) {
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="flex items-center gap-2 text-sm text-slate-600">
+                    <input type="checkbox" [(ngModel)]="asigForm.forzado_por_gerencia" />
+                    Autorizar excepcionalmente con documentos vencidos (solo Gerencia)
+                  </label>
+                </div>
+                @if (asigForm.forzado_por_gerencia) {
+                  <div class="sm:col-span-2 xl:col-span-3">
+                    <label class="label" for="asig-reason">Motivo de la autorización</label>
+                    <input id="asig-reason" class="field" [(ngModel)]="asigForm.motivo_forzado" />
+                  </div>
+                }
+              }
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'asignacion'" (click)="createAsignacion()">
+                  {{ busy() === 'asignacion' ? 'Guardando...' : 'Registrar asignación' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (asignaciones().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Sin asignaciones registradas.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Modalidad</th>
+                    <th>Destino</th>
+                    <th>Operador</th>
+                    <th>Vigencia</th>
+                    <th>Tarifa</th>
+                    <th>Estado</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of asignaciones(); track row.id) {
+                    <tr>
+                      <td>{{ modalidadLabels[row.modalidad] }}</td>
+                      <td>
+                        @if (row.obra) { {{ obraLabel(row.obra) }} }
+                        @else if (row.cliente) { {{ clienteLabel(row.cliente) }} }
+                        @else if (row.proveedor) { {{ row.proveedor.razon_social }} }
+                        @else { — }
+                      </td>
+                      <td>{{ row.operador?.nombre || '—' }}</td>
+                      <td>{{ row.fecha_inicio }} → {{ row.fecha_fin_real || row.fecha_fin_prevista }}</td>
+                      <td>{{ money(row.tarifa_unidad) }}</td>
+                      <td><app-chip [tone]="tone(row.estado)" [label]="label(row.estado)" /></td>
+                      <td class="text-right">
+                        @if (canManage() && row.estado === 'ACTIVA') {
+                          <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'asig-' + row.id" (click)="closeAsignacion(row)">Cerrar</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('partes') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Partes diarios</h2>
+              <p class="text-xs text-slate-500">Horas, combustible y actividades por equipo; se aprueban desde el flujo de aprobaciones.</p>
+            </div>
+            @if (canParte()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showParteForm() ? showParteForm.set(false) : openParteForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                {{ showParteForm() ? 'Cancelar' : 'Nuevo parte' }}
+              </button>
+            }
+          </div>
+
+          @if (showParteForm()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div>
+                <label class="label" for="parte-asig">Asignación</label>
+                <select id="parte-asig" class="field" [(ngModel)]="parteForm.asignacion_id" (ngModelChange)="onParteAsignacionChange()">
+                  <option value="">Sin asignación</option>
+                  @for (item of asignaciones(); track item.id) {
+                    <option [value]="item.id">{{ modalidadLabels[item.modalidad] }} · {{ item.obra ? obraLabel(item.obra) : (item.cliente ? clienteLabel(item.cliente) : item.id.slice(0, 8)) }}</option>
+                  }
+                </select>
+              </div>
+              @if (!parteForm.asignacion_id) {
+                <div>
+                  <label class="label" for="parte-obra">Obra</label>
+                  <select id="parte-obra" class="field" [(ngModel)]="parteForm.obra_id">
+                    <option value="">Selecciona una obra</option>
+                    @for (item of obras(); track item.id) {
+                      <option [value]="item.id">{{ obraLabel(item) }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div>
+                <label class="label" for="parte-date">Fecha</label>
+                <input id="parte-date" type="date" class="field" [(ngModel)]="parteForm.fecha" />
+              </div>
+              <div>
+                <label class="label" for="parte-operator">Operador</label>
+                <select id="parte-operator" class="field" [(ngModel)]="parteForm.operador_id">
+                  <option value="">Sin operador</option>
+                  @for (item of operadores(); track item.id) {
+                    <option [value]="item.id">{{ item.nombre }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="parte-start">{{ equipo()?.tipo_medidor === 'KILOMETRAJE' ? 'Odómetro inicial' : 'Horómetro inicial' }}</label>
+                <input id="parte-start" type="number" min="0" step="0.1" class="field" [(ngModel)]="parteForm.horometro_inicial" />
+              </div>
+              <div>
+                <label class="label" for="parte-end">{{ equipo()?.tipo_medidor === 'KILOMETRAJE' ? 'Odómetro final' : 'Horómetro final' }}</label>
+                <input id="parte-end" type="number" min="0" step="0.1" class="field" [(ngModel)]="parteForm.horometro_final" />
+              </div>
+              @if (equipo()?.tipo_medidor === 'KILOMETRAJE') {
+                <div>
+                  <label class="label" for="parte-hours">Horas trabajadas</label>
+                  <input id="parte-hours" type="number" min="0" max="24" step="0.1" class="field" [(ngModel)]="parteForm.horas_trabajadas" />
+                </div>
+              }
+              <div>
+                <label class="label" for="parte-wait">Horas de espera</label>
+                <input id="parte-wait" type="number" min="0" step="0.1" class="field" [(ngModel)]="parteForm.horas_espera" />
+              </div>
+              <div>
+                <label class="label" for="parte-fail">Horas por falla</label>
+                <input id="parte-fail" type="number" min="0" step="0.1" class="field" [(ngModel)]="parteForm.horas_paradas_falla" />
+              </div>
+              <div>
+                <label class="label" for="parte-fuel">Combustible (gal)</label>
+                <input id="parte-fuel" type="number" min="0" step="0.01" class="field" [(ngModel)]="parteForm.combustible_galones" />
+              </div>
+              <div>
+                <label class="label" for="parte-front">Frente de trabajo</label>
+                <input id="parte-front" class="field" [(ngModel)]="parteForm.frente_trabajo" />
+              </div>
+              <div>
+                <label class="label" for="parte-photo">Foto del horómetro</label>
+                <input id="parte-photo" type="file" accept="image/*" class="field" (change)="onParteFoto($event)" />
+              </div>
+              <div class="sm:col-span-2 xl:col-span-3">
+                <label class="label" for="parte-activity">Actividades</label>
+                <textarea id="parte-activity" rows="2" class="field" [(ngModel)]="parteForm.actividades"></textarea>
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'parte'" (click)="createParte()">
+                  {{ busy() === 'parte' ? 'Guardando...' : 'Registrar parte' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (partes().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Sin partes diarios registrados.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>N°</th>
+                    <th>Fecha</th>
+                    <th>Obra / cliente</th>
+                    <th>Horas</th>
+                    <th>Costo</th>
+                    <th>Facturable</th>
+                    <th>Estado</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of partes(); track row.id) {
+                    <tr>
+                      <td>{{ row.numero ?? '—' }}</td>
+                      <td>{{ row.fecha }}</td>
+                      <td>
+                        @if (row.obra) { {{ obraLabel(row.obra) }} }
+                        @else if (row.cliente) { {{ clienteLabel(row.cliente) }} }
+                        @else { — }
+                      </td>
+                      <td>{{ number(row.horas_trabajadas) }}</td>
+                      <td>{{ money(row.costo_total) }}</td>
+                      <td>{{ row.es_facturable ? money(row.monto_facturable) : 'No' }}</td>
+                      <td><app-chip [tone]="tone(row.estado)" [label]="label(row.estado)" /></td>
+                      <td class="text-right">
+                        @if (canSendParte(row)) {
+                          <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'parte-' + row.id" (click)="enviarParte(row)">
+                            {{ busy() === 'parte-' + row.id ? 'Enviando...' : 'Enviar' }}
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('combustible') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Combustible</h2>
+              <p class="text-xs text-slate-500">Despachos, ingresos y ajustes con lectura del medidor.</p>
+            </div>
+            @if (canManage()) {
+              <button type="button" class="btn-primary btn-sm" (click)="showCombForm() ? showCombForm.set(false) : openCombForm()">
+                <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                {{ showCombForm() ? 'Cancelar' : 'Registrar movimiento' }}
+              </button>
+            }
+          </div>
+
+          @if (showCombForm()) {
+            <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div>
+                <label class="label" for="comb-type">Tipo</label>
+                <select id="comb-type" class="field" [(ngModel)]="combForm.tipo">
+                  <option value="DESPACHO">Despacho</option>
+                  <option value="INGRESO">Ingreso</option>
+                  <option value="AJUSTE">Ajuste</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="comb-date">Fecha</label>
+                <input id="comb-date" type="date" class="field" [(ngModel)]="combForm.fecha" />
+              </div>
+              <div>
+                <label class="label" for="comb-gallons">Galones</label>
+                <input id="comb-gallons" type="number" min="0" step="0.01" class="field" [(ngModel)]="combForm.galones" />
+              </div>
+              <div>
+                <label class="label" for="comb-price">Precio unitario</label>
+                <input id="comb-price" type="number" min="0" step="0.01" class="field" [(ngModel)]="combForm.precio_unitario" />
+              </div>
+              <div>
+                <label class="label" for="comb-reading">Lectura del medidor</label>
+                <input id="comb-reading" type="number" min="0" step="0.1" class="field" [(ngModel)]="combForm.lectura_medidor" />
+              </div>
+              <div>
+                <label class="label" for="comb-obra">Obra</label>
+                <select id="comb-obra" class="field" [(ngModel)]="combForm.obra_id">
+                  <option value="">Sin obra</option>
+                  @for (item of obras(); track item.id) {
+                    <option [value]="item.id">{{ obraLabel(item) }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="comb-provider">Proveedor</label>
+                <select id="comb-provider" class="field" [(ngModel)]="combForm.proveedor_id">
+                  <option value="">Sin proveedor</option>
+                  @for (item of proveedores(); track item.id) {
+                    <option [value]="item.id">{{ item.razon_social }}</option>
+                  }
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="comb-obs">Observación</label>
+                <input id="comb-obs" class="field" [(ngModel)]="combForm.observacion" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" class="btn-primary w-full" [disabled]="busy() === 'combustible'" (click)="createCombustible()">
+                  {{ busy() === 'combustible' ? 'Guardando...' : 'Guardar movimiento' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (combustible().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Sin movimientos de combustible registrados.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Galones</th>
+                    <th>Precio</th>
+                    <th>Monto</th>
+                    <th>Lectura</th>
+                    <th>Obra</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of combustible(); track row.id) {
+                    <tr>
+                      <td>{{ row.fecha }}</td>
+                      <td>{{ row.tipo }}</td>
+                      <td>{{ number(row.galones, 2) }}</td>
+                      <td>{{ money(row.precio_unitario) }}</td>
+                      <td class="font-semibold text-aicNavy">{{ money(row.monto) }}</td>
+                      <td>{{ row.lectura_medidor === null ? '—' : number(row.lectura_medidor) }}</td>
+                      <td>{{ row.obra_id ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('mantenimiento') {
+        <div class="space-y-4">
+          <section class="rise panel" style="--i: 3">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Planes de mantenimiento</h2>
+                <p class="text-xs text-slate-500">Intervalos por horas, kilómetros o días con alerta previa.</p>
+              </div>
+              @if (canMant()) {
+                <button type="button" class="btn-primary btn-sm" (click)="showPlanForm() ? showPlanForm.set(false) : openPlanForm()">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  {{ showPlanForm() ? 'Cancelar' : 'Nuevo plan' }}
+                </button>
+              }
+            </div>
+
+            @if (showPlanForm()) {
+              <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+                <div>
+                  <label class="label" for="plan-name">Nombre</label>
+                  <input id="plan-name" class="field" [(ngModel)]="planForm.nombre" placeholder="Cambio de aceite" />
+                </div>
+                <div>
+                  <label class="label" for="plan-type">Intervalo</label>
+                  <select id="plan-type" class="field" [(ngModel)]="planForm.tipo_intervalo">
+                    @for (item of planIntervalos; track item) {
+                      <option [value]="item">{{ item }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="plan-value">Cada</label>
+                  <input id="plan-value" type="number" min="1" class="field" [(ngModel)]="planForm.intervalo_valor" />
+                </div>
+                <div>
+                  <label class="label" for="plan-alert">Alerta antes de</label>
+                  <input id="plan-alert" type="number" min="0" class="field" [(ngModel)]="planForm.alerta_antes" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="label" for="plan-obs">Observación</label>
+                  <input id="plan-obs" class="field" [(ngModel)]="planForm.observacion" />
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'plan'" (click)="savePlan()">
+                    {{ busy() === 'plan' ? 'Guardando...' : 'Guardar plan' }}
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (planes().length === 0) {
+              <p class="px-5 pb-5 text-sm text-slate-500">Sin planes de mantenimiento.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Plan</th>
+                      <th>Intervalo</th>
+                      <th>Último servicio</th>
+                      <th>Próximo</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of planes(); track row.id) {
+                      <tr>
+                        <td class="font-medium text-aicNavy">{{ row.nombre }}</td>
+                        <td>{{ row.intervalo_valor }} {{ row.tipo_intervalo }}</td>
+                        <td>{{ row.ultimo_servicio_lectura === null ? '—' : number(row.ultimo_servicio_lectura) }} / {{ row.ultimo_servicio_fecha || '—' }}</td>
+                        <td>{{ row.proximo_servicio_lectura === null ? '—' : number(row.proximo_servicio_lectura) }} / {{ row.proximo_servicio_fecha || '—' }}</td>
+                        <td><app-chip [tone]="row.activo ? 'ok' : 'neutral'" [label]="row.activo ? 'Activo' : 'Inactivo'" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+
+          <section class="rise panel" style="--i: 4">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Órdenes de trabajo</h2>
+                <p class="text-xs text-slate-500">Mantenimientos preventivos y correctivos, con costo de repuestos y mano de obra.</p>
+              </div>
+              @if (canMant()) {
+                <button type="button" class="btn-primary btn-sm" (click)="showOrdenForm() ? showOrdenForm.set(false) : openOrdenForm()">
+                  <mat-icon class="!h-4 !w-4 !text-base">add</mat-icon>
+                  {{ showOrdenForm() ? 'Cancelar' : 'Nueva orden' }}
+                </button>
+              }
+            </div>
+
+            @if (showOrdenForm()) {
+              <div class="grid gap-4 border-b border-line px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+                <div>
+                  <label class="label" for="ot-type">Tipo</label>
+                  <select id="ot-type" class="field" [(ngModel)]="ordenForm.tipo">
+                    @for (item of mantenimientoTipos; track item) {
+                      <option [value]="item">{{ item }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="ot-plan">Plan</label>
+                  <select id="ot-plan" class="field" [(ngModel)]="ordenForm.plan_id">
+                    <option value="">Sin plan</option>
+                    @for (item of planes(); track item.id) {
+                      <option [value]="item.id">{{ item.nombre }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="ot-date">Apertura</label>
+                  <input id="ot-date" type="date" class="field" [(ngModel)]="ordenForm.fecha_apertura" />
+                </div>
+                <div>
+                  <label class="label" for="ot-provider">Proveedor</label>
+                  <select id="ot-provider" class="field" [(ngModel)]="ordenForm.proveedor_id">
+                    <option value="">Sin proveedor</option>
+                    @for (item of proveedores(); track item.id) {
+                      <option [value]="item.id">{{ item.razon_social }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="ot-responsible">Responsable</label>
+                  <select id="ot-responsible" class="field" [(ngModel)]="ordenForm.responsable_id">
+                    <option value="">Sin responsable</option>
+                    @for (item of operadores(); track item.id) {
+                      <option [value]="item.id">{{ item.nombre }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label class="label" for="ot-obra">Obra</label>
+                  <select id="ot-obra" class="field" [(ngModel)]="ordenForm.obra_id">
+                    <option value="">Sin obra</option>
+                    @for (item of obras(); track item.id) {
+                      <option [value]="item.id">{{ obraLabel(item) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="ot-desc">Descripción</label>
+                  <input id="ot-desc" class="field" [(ngModel)]="ordenForm.descripcion" placeholder="Trabajo a realizar" />
+                </div>
+                <div class="sm:col-span-2 xl:col-span-3">
+                  <label class="label" for="ot-failure">Reporte de falla</label>
+                  <input id="ot-failure" class="field" [(ngModel)]="ordenForm.reporte_falla" />
+                </div>
+                <div class="flex items-end">
+                  <button type="button" class="btn-primary w-full" [disabled]="busy() === 'orden'" (click)="createOrden()">
+                    {{ busy() === 'orden' ? 'Guardando...' : 'Crear orden' }}
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (ordenes().length === 0) {
+              <p class="px-5 pb-5 text-sm text-slate-500">Sin órdenes de trabajo.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Tipo</th>
+                      <th>Descripción</th>
+                      <th>Apertura</th>
+                      <th>Costo</th>
+                      <th>Estado</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of ordenes(); track row.id) {
+                      <tr>
+                        <td class="font-medium text-aicNavy">{{ row.codigo }}</td>
+                        <td>{{ row.tipo }}</td>
+                        <td>
+                          <p>{{ row.descripcion }}</p>
+                          <p class="text-xs text-slate-500">
+                            Repuestos {{ money(row.costo_repuestos) }} · Mano de obra {{ money(row.costo_mano_obra) }}
+                          </p>
+                        </td>
+                        <td>{{ row.fecha_apertura }}</td>
+                        <td class="font-semibold text-aicNavy">{{ money(row.costo_total) }}</td>
+                        <td><app-chip [tone]="tone(row.estado)" [label]="label(row.estado)" /></td>
+                        <td class="text-right">
+                          @if (canMant() && ['ABIERTA', 'EN_PROCESO'].includes(row.estado)) {
+                            <button type="button" class="btn-ghost btn-sm" [disabled]="busy() === 'orden-' + row.id" (click)="closeOrden(row)">Cerrar</button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        </div>
+      }
+
+      @case ('costos') {
+        <section class="rise panel" style="--i: 3">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Costos del equipo</h2>
+              <p class="text-xs text-slate-500">Partes, combustible, mantenimiento y alquiler imputados al centro de costo.</p>
+            </div>
+            <span class="text-xs text-slate-500">{{ costos().length }} movimiento(s)</span>
+          </div>
+          @if (costos().length === 0) {
+            <p class="px-5 pb-5 text-sm text-slate-500">Sin costos registrados.</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Origen</th>
+                    <th>Categoría</th>
+                    <th>Descripción</th>
+                    <th>Obra</th>
+                    <th>Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of costos(); track row.id) {
+                    <tr>
+                      <td>{{ row.fecha }}</td>
+                      <td>{{ row.origen }}</td>
+                      <td>{{ row.categoria }}</td>
+                      <td>{{ row.descripcion || '—' }}</td>
+                      <td>{{ row.obra_id ?? '—' }}</td>
+                      <td class="font-semibold text-aicNavy">{{ money(row.monto) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</div>

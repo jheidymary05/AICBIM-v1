@@ -1,0 +1,119 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Notificaciones</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Avisos de aprobaciones, vencimientos, stock, mantenimiento y conflictos de sincronización.
+      </p>
+    </div>
+    @if (unread() > 0 && vista() === 'bandeja') {
+      <button type="button" class="btn-ghost btn-sm" (click)="markAll()">
+        <mat-icon class="!h-4 !w-4 !text-base">done_all</mat-icon>
+        Marcar todas como leídas
+      </button>
+    }
+  </div>
+
+  <nav class="rise flex gap-1 border-b border-line" aria-label="Secciones de notificaciones">
+    <button type="button"
+            class="inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+            [class]="vista() === 'bandeja' ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+            (click)="setVista('bandeja')">
+      <mat-icon class="!h-4 !w-4 !text-base">notifications</mat-icon>
+      Bandeja
+      @if (unread() > 0) { <span class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{{ unread() }}</span> }
+    </button>
+    <button type="button"
+            class="inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition"
+            [class]="vista() === 'preferencias' ? 'border-aicTeal text-aicNavy' : 'border-transparent text-slate-500 hover:text-aicNavy'"
+            (click)="setVista('preferencias')">
+      <mat-icon class="!h-4 !w-4 !text-base">tune</mat-icon>
+      Preferencias
+    </button>
+  </nav>
+
+  @if (error()) {
+    <p class="rise rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">{{ error() }}</p>
+  }
+
+  @if (loading()) {
+    <div class="space-y-3">
+      @for (i of [1,2,3,4]; track i) { <div class="skeleton h-20 !rounded-xl"></div> }
+    </div>
+  } @else if (vista() === 'bandeja') {
+    <section class="rise panel overflow-hidden">
+      @for (row of rows(); track row.id) {
+        <button type="button"
+                class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition last:border-0 hover:bg-slate-50"
+                [class.bg-aicNavySoft]="!row.leida"
+                (click)="markRead(row)">
+          <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg"
+                [class]="tone(row) === 'bad' ? 'bg-red-50 text-red-700' : tone(row) === 'warn' ? 'bg-amber-50 text-amber-700' : 'bg-teal-50 text-teal-700'">
+            <mat-icon class="!h-5 !w-5 !text-xl">{{ row.evento?.includes('sync') ? 'sync_problem' : row.evento?.includes('factura') ? 'receipt_long' : row.evento?.includes('stock') ? 'inventory_2' : row.evento?.includes('garantia') || row.evento?.includes('licencia') ? 'event_busy' : 'notifications' }}</mat-icon>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-semibold text-aicNavy">{{ row.titulo }}</span>
+              <span class="chip chip-neutral !text-[10px]">{{ label(row) }}</span>
+              @if (!row.leida) { <span class="h-2 w-2 rounded-full bg-aicTeal" aria-label="No leída"></span> }
+            </span>
+            <span class="mt-1 block text-sm text-slate-600">{{ row.mensaje || 'Sin detalle adicional.' }}</span>
+            <span class="mt-1 block text-xs text-slate-400">{{ date(row.fecha) }}</span>
+          </span>
+          @if (row.por_correo) {
+            <mat-icon class="!h-4 !w-4 !text-base text-slate-300" title="También se envía por correo">mail</mat-icon>
+          }
+        </button>
+      } @empty {
+        <div class="px-6 py-16 text-center">
+          <mat-icon class="!h-10 !w-10 !text-4xl text-slate-300">notifications_none</mat-icon>
+          <p class="mt-2 text-sm font-medium text-aicNavy">No hay notificaciones.</p>
+          <p class="mt-1 text-sm text-slate-500">Los avisos aparecerán aquí cuando ocurra un evento relevante.</p>
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="rise space-y-4">
+      <div class="rounded-xl border border-line bg-white px-5 py-4">
+        <p class="text-sm font-medium text-aicNavy">Elige cómo quieres recibir cada aviso</p>
+        <p class="mt-1 text-sm text-slate-500">
+          El canal en app siempre está disponible sin conexión. El correo depende de que Administración habilite el envío global.
+        </p>
+      </div>
+
+      @for (group of groups(); track group.label) {
+        <section class="panel overflow-hidden">
+          <div class="panel-head">
+            <h2 class="panel-title">{{ group.label }}</h2>
+          </div>
+          <div class="divide-y divide-line">
+            @for (item of group.eventos; track item.evento) {
+              <div class="flex flex-wrap items-center gap-4 px-5 py-3">
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium text-aicNavy">{{ item.label }}</p>
+                  <p class="mt-0.5 text-xs text-slate-500">Roles: {{ item.roles.join(', ') || '—' }}</p>
+                </div>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-600">
+                  <input type="checkbox"
+                         class="h-4 w-4 rounded border-slate-300 text-aicTeal focus:ring-aicTeal"
+                         [checked]="preference(item.evento).en_app"
+                         [disabled]="saving() === item.evento"
+                         (change)="toggle(item.evento, 'en_app')" />
+                  En app
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-600">
+                  <input type="checkbox"
+                         class="h-4 w-4 rounded border-slate-300 text-aicTeal focus:ring-aicTeal"
+                         [checked]="preference(item.evento).por_correo"
+                         [disabled]="saving() === item.evento"
+                         (change)="toggle(item.evento, 'por_correo')" />
+                  Correo
+                </label>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </section>
+  }
+</div>

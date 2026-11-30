@@ -1,0 +1,627 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-aicNavy">Contratos</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ counts().todos }} contratos · {{ counts().activo }} activos · {{ counts().porAsignar }} por asignar a un proyecto
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a routerLink="/solicitudes" class="panel px-4 py-2 text-sm font-medium text-aicNavy">
+        Solicitudes de servicio
+      </a>
+      <a routerLink="/cotizaciones" class="btn-primary">
+        <mat-icon class="!h-5 !w-5 !text-xl">description</mat-icon>
+        Cotizaciones
+      </a>
+    </div>
+  </div>
+
+  <p class="rounded-lg border border-aicTeal/30 bg-aicTealSoft/30 px-4 py-3 text-sm text-aicNavy">
+    Los contratos se generan automáticamente desde una solicitud aceptada por el cliente o desde su cotización aprobada.
+    Aquí solo se gestionan, documentan y asignan a proyectos.
+  </p>
+
+  @if (!pdfReady()) {
+    <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      Los PDFs todavía no están habilitados. Ejecuta <span class="font-mono">supabase/contracts_storage.sql</span>
+      en Supabase para crear el bucket y vincular los documentos a los contratos.
+    </p>
+  }
+
+  <input #pdfInput type="file" accept="application/pdf,.pdf" class="hidden" (change)="onPdfSelected($event)" />
+
+  <div class="rise grid gap-3 sm:grid-cols-3" style="--i: 1">
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [style.border-color]="statusFilter() === 'activo' ? '#A7F3D0' : null"
+            [style.background]="statusFilter() === 'activo' ? '#ECFDF5' : null"
+            [attr.aria-pressed]="statusFilter() === 'activo'" (click)="statusFilter.set('activo')">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">verified</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Contratos activos</p>
+        <p class="figure text-xl">{{ counts().activo }}</p>
+      </div>
+      <mat-icon class="ml-auto !h-5 !w-5 !text-xl text-emerald-500/70">chevron_right</mat-icon>
+    </button>
+    <button type="button" class="card-lift panel flex items-center gap-4 p-4 text-left"
+            [style.border-color]="unassignedOnly() ? '#FCD34D' : null"
+            [style.background]="unassignedOnly() ? '#FFFBEB' : null"
+            [attr.aria-pressed]="unassignedOnly()" (click)="toggleUnassigned()">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-amber-50 text-amber-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">link_off</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Por asignar a proyecto</p>
+        <p class="figure text-xl">{{ counts().porAsignar }}</p>
+      </div>
+      <mat-icon class="ml-auto !h-5 !w-5 !text-xl text-amber-500/70">chevron_right</mat-icon>
+    </button>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicNavy/5 text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">payments</mat-icon>
+      </span>
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-slate-500">Monto contratado</p>
+        <p class="figure truncate text-xl">{{ moneyOf(totalAmount()) }}</p>
+      </div>
+    </div>
+  </div>
+
+  @if (showForm()) {
+    <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+         (click)="closeForm()" role="presentation">
+      <section class="drawer-panel flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+               aria-label="Formulario de contrato" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+          <div>
+            <p class="code">EDITAR CONTRATO</p>
+            <h2 class="mt-1 text-lg font-semibold text-aicNavy">Editar contrato</h2>
+            <p class="mt-1 text-xs text-slate-500">
+              El origen del contrato se conserva para trazabilidad. No se puede cambiar manualmente.
+            </p>
+          </div>
+          <button type="button" (click)="closeForm()" aria-label="Cerrar formulario"
+                  class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 px-5 py-5 sm:px-6">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="label" for="contract-client">Cliente</label>
+              <select id="contract-client" class="field" [(ngModel)]="form.client_id" [disabled]="!!editingId()">
+                <option value="" disabled>Selecciona un cliente</option>
+                @for (c of clientOptions(); track c.id) {
+                  <option [value]="c.id">
+                    {{ nameOf(c) }}{{ c.document_number ? ' — ' + c.document_type + ' ' + c.document_number : '' }}
+                  </option>
+                }
+              </select>
+              @if (editingId()) {
+                <p class="hint">El cliente no se cambia después de crear el contrato.</p>
+              }
+            </div>
+
+            <div>
+              <label class="label" for="contract-number">N° de contrato</label>
+              <input id="contract-number" class="field font-mono" maxlength="30" [(ngModel)]="form.contract_number"
+                     placeholder="CTR-BIM-2026-001" />
+            </div>
+            <div>
+              <label class="label" for="contract-status">Estado</label>
+              <select id="contract-status" class="field" [(ngModel)]="form.status">
+                <option value="activo">Activo</option>
+                <option value="finalizado">Finalizado</option>
+                <option value="suspendido">Suspendido</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <p class="label">Línea de servicio</p>
+              <div class="seg" role="tablist">
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.service_line === 'consultoria'"
+                        [attr.aria-selected]="form.service_line === 'consultoria'" (click)="setServiceLine('consultoria')">
+                  Consultoría BIM
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.service_line === 'obra'"
+                        [attr.aria-selected]="form.service_line === 'obra'" (click)="setServiceLine('obra')">
+                  Obra civil
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.service_line === 'alquiler'"
+                        [attr.aria-selected]="form.service_line === 'alquiler'" (click)="setServiceLine('alquiler')">
+                  Alquiler
+                </button>
+                <button type="button" role="tab" class="seg-item" [class.is-active]="form.service_line === 'mixto'"
+                        [attr.aria-selected]="form.service_line === 'mixto'" (click)="setServiceLine('mixto')">
+                  Mixto
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="label" for="contract-linea-negocio">Línea de negocio</label>
+              <select id="contract-linea-negocio" class="field" [(ngModel)]="form.linea_negocio">
+                <option value="BIM">BIM</option>
+                <option value="OBRA">OBRA</option>
+                <option value="ALQUILER">ALQUILER</option>
+                <option value="MIXTO">MIXTO</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="contract-modalidad">Modalidad</label>
+              <select id="contract-modalidad" class="field" [(ngModel)]="form.modalidad">
+                <option value="SUMA_ALZADA">Suma alzada</option>
+                <option value="PRECIOS_UNITARIOS">Precios unitarios</option>
+                <option value="POR_HORAS">Por horas</option>
+                <option value="ALQUILER">Alquiler</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="label" for="contract-title">Título del contrato</label>
+              <input id="contract-title" class="field" maxlength="160" [(ngModel)]="form.title"
+                     placeholder="Ej. Modelado BIM de hospital, expediente técnico de obra..." />
+            </div>
+
+            <div>
+              <label class="label" for="contract-date">Fecha de firma (opcional)</label>
+              <input id="contract-date" type="date" class="field" [(ngModel)]="form.signed_date" />
+            </div>
+            <div>
+              <label class="label" for="contract-amount">Monto total (S/, opcional)</label>
+              <input id="contract-amount" class="field" inputmode="decimal" [(ngModel)]="form.total_amount"
+                     placeholder="Ej. 125000.00" />
+            </div>
+          </div>
+
+          @if (formError()) { <p class="form-error mt-4" role="alert">{{ formError() }}</p> }
+        </div>
+
+        <div class="sticky bottom-0 flex flex-wrap gap-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          <button type="button" class="btn-primary flex-1 sm:flex-none" [disabled]="isSaving() || !editingId()" (click)="save()">
+            {{ isSaving() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancelar</button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <div class="rise flex flex-wrap items-center gap-3" style="--i: 2">
+    <div class="relative w-full max-w-xs">
+      <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+      <input class="field !pl-10" placeholder="Buscar contrato, cliente o proyecto" aria-label="Buscar contratos"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+
+    <div class="seg" role="tablist">
+      @for (f of statusFilters; track f.key) {
+        <button type="button" role="tab" class="seg-item" [class.is-active]="statusFilter() === f.key"
+                [attr.aria-selected]="statusFilter() === f.key" (click)="statusFilter.set(f.key)">
+          {{ f.label }}
+        </button>
+      }
+    </div>
+
+    <div class="w-44">
+      <select class="field" aria-label="Filtrar por línea de servicio"
+              [ngModel]="lineFilter()" (ngModelChange)="lineFilter.set($event)">
+        <option value="todas">Todas las líneas</option>
+        <option value="consultoria">Consultoría BIM</option>
+        <option value="obra">Obra civil</option>
+        <option value="alquiler">Alquiler</option>
+        <option value="mixto">Mixto</option>
+      </select>
+    </div>
+
+    @if (search() || lineFilter() !== 'todas' || statusFilter() !== 'todos' || unassignedOnly() || clientFilter()) {
+      <button type="button" class="btn-ghost btn-sm" (click)="clearFilters()">Limpiar</button>
+    }
+
+    <span class="ml-auto text-xs text-slate-500">
+      {{ visible().length }} {{ visible().length === 1 ? 'resultado' : 'resultados' }}
+    </span>
+  </div>
+
+  @if (clientFilter()) {
+    <p class="rise flex flex-wrap items-center gap-2 rounded-lg border border-aicTeal/30 bg-aicTealSoft/30 px-3.5 py-2.5 text-sm text-aicNavy">
+      Mostrando contratos de <span class="font-medium">{{ clientFilterName() }}</span>.
+      <button type="button" class="btn-sm text-sm font-medium text-aicTealDeep hover:underline" (click)="clientFilter.set(null)">Quitar filtro</button>
+    </p>
+  }
+
+  @if (isLoading()) {
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-[290px]"></div> }
+    </div>
+  } @else if (visible().length === 0) {
+    <section class="panel px-6 py-12 text-center">
+      <p class="text-sm text-slate-500">
+        {{ counts().todos === 0 ? 'Todavía no hay contratos registrados.' : 'Ningún contrato coincide con los filtros.' }}
+      </p>
+      @if (counts().todos > 0) {
+        <button type="button" class="btn-ghost btn-sm mt-4" (click)="clearFilters()">Ver todos</button>
+      }
+    </section>
+  } @else {
+    <div class="rise grid gap-4 md:grid-cols-2 xl:grid-cols-3" style="--i: 3">
+      @for (c of visible(); track c.id) {
+        <article class="panel card-lift flex flex-col overflow-hidden">
+          <div class="h-1 w-full" [class]="c.service_line === 'obra' ? 'bg-aicTeal' : 'bg-aicNavy'"></div>
+
+          <div class="flex flex-1 flex-col gap-4 p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="code">{{ c.contract_number }}</p>
+                <p class="mt-0.5 text-[11px] text-slate-500">Registrado {{ ago(c.created_at) }}</p>
+              </div>
+              <app-chip [tone]="statusOf(c.status).tone" [label]="statusOf(c.status).label" />
+            </div>
+
+            <div>
+              <h2 class="line-clamp-2 text-[15px] font-semibold leading-snug text-aicNavy">{{ c.title }}</h2>
+              <p class="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                <span class="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-semibold"
+                      [class]="c.client?.client_type === 'empresa' ? 'bg-aicNavy text-white' : 'bg-aicTealSoft text-aicTealDeep'">
+                  {{ initials(nameOf(c.client)) }}
+                </span>
+                <span class="truncate">{{ nameOf(c.client) }}</span>
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <app-chip [tone]="lineOf(c.service_line).tone" [label]="lineOf(c.service_line).label" />
+              <span class="chip" [class]="hasProject(c) ? 'chip-teal' : 'chip-warn'">
+                {{ hasProject(c) ? 'Proyecto asignado' : 'Por asignar' }}
+              </span>
+              @if (documentOf(c)) {
+                <span class="chip chip-ok">
+                  <mat-icon class="!h-3.5 !w-3.5 !text-sm">picture_as_pdf</mat-icon>
+                  PDF
+                </span>
+              } @else {
+                <span class="chip chip-neutral">Sin PDF</span>
+              }
+            </div>
+
+            <dl class="grid grid-cols-2 gap-3 rounded-xl border border-line bg-slate-50/80 px-3.5 py-3">
+              <div>
+                <dt class="text-[11px] text-slate-500">Monto</dt>
+                <dd class="mt-0.5 truncate text-sm font-semibold tabular-nums text-ink">{{ moneyOf(c.total_amount) }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-slate-500">Firma</dt>
+                <dd class="mt-0.5 truncate text-sm font-medium text-ink">{{ dateOf(c.signed_date) }}</dd>
+              </div>
+            </dl>
+
+            @if (projectOf(c); as p) {
+              <div class="rounded-xl border border-line px-3.5 py-3">
+                <div class="flex items-center justify-between gap-3">
+                  <p class="code">{{ p.project_code }}</p>
+                  <span class="text-[11px] font-medium tabular-nums text-slate-500">{{ progressPct(p) }}%</span>
+                </div>
+                <p class="mt-1 truncate text-xs font-medium text-aicNavy">{{ p.title }}</p>
+                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div class="h-full rounded-full bg-aicTeal transition-all" [style.width.%]="progressPct(p)"></div>
+                </div>
+              </div>
+            } @else {
+              <div class="rounded-xl border border-dashed border-amber-200 bg-amber-50/60 px-3.5 py-3">
+                <p class="flex items-center gap-1.5 text-xs font-medium text-amber-800">
+                  <mat-icon class="!h-4 !w-4 !text-base">link_off</mat-icon>
+                  Contrato por asignar a un proyecto
+                </p>
+              </div>
+            }
+          </div>
+
+          <div class="flex items-center gap-2 border-t border-line bg-slate-50/60 px-4 py-3">
+            @if (documentOf(c)) {
+              <button type="button" class="btn-ghost btn-sm flex-1" (click)="viewPdf(c)">
+                <mat-icon class="!h-4 !w-4 !text-base text-red-600">visibility</mat-icon>
+                Ver PDF
+              </button>
+            } @else {
+              <button type="button" class="btn-ghost btn-sm flex-1" [disabled]="uploadingId() === c.id" (click)="startUpload(c)">
+                <mat-icon class="!h-4 !w-4 !text-base">upload_file</mat-icon>
+                {{ uploadingId() === c.id ? 'Subiendo...' : 'Subir PDF' }}
+              </button>
+            }
+            <button type="button" class="btn-primary btn-sm flex-1" (click)="toggle(c)">
+              Gestionar
+              <mat-icon class="!h-4 !w-4 !text-base">arrow_forward</mat-icon>
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (selectedContract(); as c) {
+  <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+       (click)="closeDetail()" role="presentation">
+    <section class="drawer-panel flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:rounded-2xl"
+             role="dialog" aria-modal="true" aria-label="Detalle del contrato" (click)="$event.stopPropagation()">
+      <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div class="min-w-0">
+          <p class="code">{{ c.contract_number }}</p>
+          <h2 class="mt-1 text-lg font-semibold leading-snug text-aicNavy">{{ c.title }}</h2>
+          <p class="mt-0.5 truncate text-xs text-slate-500">{{ nameOf(c.client) }}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <app-chip [tone]="statusOf(c.status).tone" [label]="statusOf(c.status).label" />
+          <button type="button" (click)="closeDetail()" aria-label="Cerrar detalle"
+                  class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+      </header>
+
+      <div class="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div class="flex flex-wrap items-center gap-2">
+          <app-chip [tone]="lineOf(c.service_line).tone" [label]="lineOf(c.service_line).label" />
+          @if (c.origen) {
+            <span class="chip chip-teal">
+              Origen: {{ c.origen === 'SOLICITUD' ? 'Solicitud de servicio' : 'Cotización' }}
+            </span>
+          }
+          <span class="chip" [class]="hasProject(c) ? 'chip-teal' : 'chip-warn'">
+            {{ hasProject(c) ? 'Proyecto asignado' : 'Por asignar a proyecto' }}
+          </span>
+          @if (documentOf(c)) { <span class="chip chip-ok">PDF cargado</span> }
+        </div>
+
+        <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt class="text-xs text-slate-500">Cliente</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ nameOf(c.client) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Documento</dt>
+            <dd class="mt-0.5 font-medium text-ink">
+              {{ c.client?.document_number ? (c.client.document_type + ' ' + c.client.document_number) : 'Sin documento' }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-xs text-slate-500">Contacto</dt>
+            <dd class="mt-0.5 truncate font-medium text-ink">{{ c.client?.email || c.client?.phone || 'Sin contacto' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Procedencia</dt>
+            <dd class="mt-0.5 font-medium text-ink">
+              @if (c.solicitud_id) {
+                <a class="text-aicTeal underline" routerLink="/solicitudes" [queryParams]="{ solicitud: c.solicitud_id }">
+                  Ver solicitud
+                </a>
+              } @else if (c.cotizacion_id) {
+                <a class="text-aicTeal underline" routerLink="/cotizaciones" [queryParams]="{ cotizacion: c.cotizacion_id }">
+                  Ver cotización
+                </a>
+              } @else {
+                Sin origen registrado
+              }
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Fecha de firma</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ dateOf(c.signed_date) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Monto total</dt>
+            <dd class="mt-0.5 font-medium tabular-nums text-ink">{{ moneyOf(c.total_amount) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Registrado</dt>
+            <dd class="mt-0.5 font-medium text-ink">{{ dateOf(c.created_at) }}</dd>
+          </div>
+        </dl>
+
+        @if (projectOf(c); as p) {
+          <div class="rounded-xl border border-line bg-slate-50/70 px-4 py-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="code">PROYECTO ASIGNADO</p>
+                <p class="mt-1 text-sm font-medium text-aicNavy">{{ p.project_code }} · {{ p.title }}</p>
+              </div>
+              <app-chip [tone]="projectStatusOf(p.status).tone" [label]="projectStatusOf(p.status).label" />
+            </div>
+            <div class="mt-3 flex items-center gap-3">
+              <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div class="h-full rounded-full bg-aicTeal transition-all" [style.width.%]="progressPct(p)"></div>
+              </div>
+              <span class="text-xs font-medium tabular-nums text-slate-500">{{ progressPct(p) }}%</span>
+              <a [routerLink]="p.service_line === 'obra' ? ['/obras', p.id] : ['/proyectos', p.id]"
+                 class="text-xs font-medium text-aicTealDeep hover:underline">Ver ficha ↗</a>
+              <a [routerLink]="p.service_line === 'obra' ? ['/obras', p.id] : ['/proyectos', p.id]"
+                 [queryParams]="{ tab: 'documentos' }"
+                 class="text-xs font-medium text-aicNavy hover:underline">Documentos ↗</a>
+            </div>
+          </div>
+        } @else if (assigningId() === c.id) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4">
+            <p class="text-sm font-medium text-amber-900">Asignar contrato a un proyecto</p>
+            @if (availableProjects(c).length > 0) {
+              <p class="mt-1 text-sm text-amber-800">
+                Se muestran solo proyectos del mismo cliente que todavía no tienen contrato.
+              </p>
+              <div class="mt-3 flex flex-wrap items-end gap-3">
+                <div class="min-w-[240px] flex-1">
+                  <label class="label" for="assign-project">Proyecto</label>
+                  <select id="assign-project" class="field"
+                          [ngModel]="assignProjectId()" (ngModelChange)="assignProjectId.set($event)">
+                    <option [ngValue]="null" disabled>Selecciona un proyecto</option>
+                    @for (p of availableProjects(c); track p.id) {
+                      <option [ngValue]="p.id">{{ projectLabel(p) }}</option>
+                    }
+                  </select>
+                </div>
+                <button type="button" class="btn-primary" [disabled]="!assignProjectId() || isAssigning()" (click)="confirmAssign(c)">
+                  {{ isAssigning() ? 'Asignando...' : 'Asignar contrato' }}
+                </button>
+                <button type="button" class="btn-ghost" (click)="cancelAssign()">Cancelar</button>
+              </div>
+            } @else {
+              <p class="mt-1 text-sm text-amber-800">
+                No hay proyectos de este cliente sin contrato. Crea el proyecto aprobando una cotización en Cotizaciones.
+              </p>
+              <button type="button" class="btn-ghost btn-sm mt-3" (click)="cancelAssign()">Cerrar</button>
+            }
+            @if (actionError()) { <p class="form-error mt-3" role="alert">{{ actionError() }}</p> }
+          </div>
+        } @else {
+          <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-medium text-amber-900">Contrato por asignar a un proyecto</p>
+                <p class="mt-0.5 text-sm text-amber-800">Este contrato todavía no está vinculado a ningún proyecto.</p>
+              </div>
+              <button type="button" class="btn-primary" (click)="beginAssign(c)">Asignar a proyecto</button>
+            </div>
+          </div>
+        }
+
+        <div class="rounded-xl border border-line px-4 py-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600">
+                <mat-icon class="!h-5 !w-5 !text-xl">picture_as_pdf</mat-icon>
+              </span>
+              <div class="min-w-0">
+                <p class="code">CONTRATO PDF</p>
+                @if (documentOf(c); as doc) {
+                  <p class="mt-0.5 truncate text-sm font-medium text-aicNavy">{{ doc.description || 'Contrato.pdf' }}</p>
+                  <p class="text-xs text-slate-500">Subido {{ ago(doc.created_at) }}</p>
+                } @else {
+                  <p class="mt-0.5 text-sm font-medium text-slate-500">Aún no se subió el contrato en PDF.</p>
+                }
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn-ghost cursor-not-allowed opacity-50" disabled title="Disponible en la entrega final">
+                <mat-icon class="!h-5 !w-5 !text-xl">schedule</mat-icon>
+                Disponible en la entrega final
+              </button>
+              <button type="button" class="btn-ghost" (click)="downloadDraft(c)">
+                <mat-icon class="!h-5 !w-5 !text-xl">download</mat-icon>
+                Descargar borrador
+              </button>
+              @if (documentOf(c)) {
+                <button type="button" class="btn-primary" [disabled]="pdfViewerLoading()" (click)="viewPdf(c)">
+                  <mat-icon class="!h-5 !w-5 !text-xl">visibility</mat-icon>
+                  Ver contrato
+                </button>
+                <button type="button" class="btn-ghost" [disabled]="uploadingId() === c.id" (click)="startUpload(c)">
+                  {{ uploadingId() === c.id ? 'Subiendo...' : 'Reemplazar PDF' }}
+                </button>
+                <button type="button" class="btn-sm text-sm font-medium text-slate-500 transition hover:text-red-700" (click)="removePdf(c)">
+                  Quitar
+                </button>
+              } @else {
+                <button type="button" class="btn-primary" [disabled]="uploadingId() === c.id" (click)="startUpload(c)">
+                  <mat-icon class="!h-5 !w-5 !text-xl">upload_file</mat-icon>
+                  {{ uploadingId() === c.id ? 'Subiendo...' : 'Subir contrato PDF' }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-line px-4 py-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="code">CARTAS FIANZA</p>
+              <p class="mt-0.5 text-xs text-slate-500">
+                {{ loadingGarantias() ? 'Cargando garantías...' : (garantias().length === 0 ? 'Sin garantías registradas para este contrato.' : garantias().length + ' garantía(s) registrada(s).') }}
+              </p>
+            </div>
+            <a [routerLink]="['/finanzas']" [queryParams]="{ tab: 'garantias', contrato: c.id }"
+               class="text-xs font-medium text-aicTealDeep hover:underline">Gestionar en Finanzas ↗</a>
+          </div>
+          @if (garantias().length > 0) {
+            <div class="mt-3 space-y-2">
+              @for (row of garantias(); track row.id) {
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium text-aicNavy">{{ garantiaTipoLabel(row.tipo) }} · {{ row.numero }}</p>
+                    <p class="truncate text-xs text-slate-500">{{ row.banco_o_aseguradora }} · vence {{ dateOf(row.fecha_vencimiento) }}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="chip" [class.chip-ok]="row.estado === 'VIGENTE' || row.estado === 'RENOVADA'" [class.chip-bad]="row.estado === 'EJECUTADA'" [class.chip-neutral]="row.estado === 'DEVUELTA'">{{ garantiaEstadoLabel(row.estado) }}</span>
+                    <span class="text-sm font-medium tabular-nums text-ink">{{ moneyOf(row.monto, row.moneda) }}</span>
+                    @if (row.storage_path) {
+                      <button type="button" class="icon-btn" aria-label="Ver PDF" (click)="openGarantiaPdf(row)"><mat-icon>visibility</mat-icon></button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if ((c.quotations?.length ?? 0) > 0) {
+          <p class="text-xs text-slate-500">
+            Este contrato está vinculado a una cotización aprobada. Por eso no se puede eliminar.
+          </p>
+        }
+
+        @if (deleteTarget() === c.id) {
+          <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-4">
+            <p class="text-sm font-medium text-red-900">¿Eliminar el contrato {{ c.contract_number }}?</p>
+            <p class="mt-1 text-sm text-red-800">
+              Esta acción no se puede deshacer. Solo se permite si no tiene proyecto ni cotización vinculados.
+            </p>
+            @if (actionError()) { <p class="form-error mt-3" role="alert">{{ actionError() }}</p> }
+            <div class="mt-3 flex flex-wrap gap-3">
+              <button type="button" class="btn-danger" [disabled]="isDeleting()" (click)="confirmDelete(c)">
+                {{ isDeleting() ? 'Eliminando...' : 'Sí, eliminar' }}
+              </button>
+              <button type="button" class="btn-ghost" (click)="cancelDelete()">Cancelar</button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <footer class="flex flex-wrap items-center gap-2 border-t border-line bg-slate-50/70 px-5 py-4 sm:px-6">
+        <button type="button" class="btn-primary" (click)="openEdit(c)">
+          <mat-icon class="!h-5 !w-5 !text-xl">edit</mat-icon>
+          Editar contrato
+        </button>
+        @if (!hasProject(c) && assigningId() !== c.id) {
+          <button type="button" class="btn-ghost" (click)="beginAssign(c)">Asignar a proyecto</button>
+        }
+        @if (canDelete(c) && deleteTarget() !== c.id) {
+          <button type="button" class="btn-sm text-sm font-medium text-slate-500 transition hover:text-red-700" (click)="askDelete(c)">Eliminar</button>
+        }
+        <span class="flex-1"></span>
+        <button type="button" class="btn-ghost" (click)="closeDetail()">Cerrar</button>
+      </footer>
+    </section>
+  </div>
+}
+
+@if (pdfViewerUrl()) {
+  <div class="fixed inset-0 z-[60] flex flex-col bg-aicNavy/70 p-2 backdrop-blur-[2px] sm:p-5"
+       (click)="closePdf()" role="presentation">
+    <section class="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+             role="dialog" aria-modal="true" aria-label="Vista del contrato PDF" (click)="$event.stopPropagation()">
+      <header class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+        <mat-icon class="!h-5 !w-5 !text-xl text-red-600">picture_as_pdf</mat-icon>
+        <p class="min-w-0 flex-1 truncate text-sm font-medium text-aicNavy">{{ pdfViewerName() }}</p>
+        <button type="button" class="btn-ghost btn-sm" (click)="openPdfTab()">
+          <mat-icon class="!h-4 !w-4 !text-base">open_in_new</mat-icon>
+          Abrir fuera de la app
+        </button>
+        <button type="button" class="grid h-8 w-8 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-aicNavy"
+                aria-label="Cerrar visor" (click)="closePdf()">
+          <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+        </button>
+      </header>
+      <iframe [src]="pdfViewerUrl()" class="min-h-0 w-full flex-1 bg-slate-100" title="Contrato PDF"></iframe>
+    </section>
+  </div>
+}

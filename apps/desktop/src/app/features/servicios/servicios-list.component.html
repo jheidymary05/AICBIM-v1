@@ -1,0 +1,302 @@
+<div class="space-y-5">
+  <div class="rise flex flex-wrap items-end justify-between gap-4">
+    <div class="flex items-start gap-3">
+      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-aicNavy text-white">
+        <mat-icon class="!h-6 !w-6 !text-2xl">design_services</mat-icon>
+      </span>
+      <div>
+        <h1 class="text-2xl font-semibold text-aicNavy">Catálogo de servicios</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Precios referenciales por línea de negocio. Cada cotización congela el precio al seleccionar un servicio.
+        </p>
+      </div>
+    </div>
+    @if (canManage()) {
+      <button type="button" class="btn-primary" (click)="openCreate()">
+        <mat-icon class="!h-5 !w-5 !text-xl">add</mat-icon>
+        Nuevo servicio
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="form-error rise" role="alert">{{ error() }}</p>
+  }
+
+  <div class="rise grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style="--i: 1">
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicNavySoft text-aicNavy">
+        <mat-icon class="!h-5 !w-5 !text-xl">inventory_2</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Servicios registrados</p>
+        <p class="figure text-xl">{{ counts().todos }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+        <mat-icon class="!h-5 !w-5 !text-xl">check_circle</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Activos</p>
+        <p class="figure text-xl">{{ counts().activos }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-500">
+        <mat-icon class="!h-5 !w-5 !text-xl">archive</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Inactivos</p>
+        <p class="figure text-xl">{{ counts().inactivos }}</p>
+      </div>
+    </div>
+    <div class="panel flex items-center gap-4 p-4">
+      <span class="grid h-10 w-10 place-items-center rounded-lg bg-aicTealSoft text-aicTealDeep">
+        <mat-icon class="!h-5 !w-5 !text-xl">price_change</mat-icon>
+      </span>
+      <div>
+        <p class="text-xs font-medium text-slate-500">Precio promedio (sin IGV)</p>
+        <p class="figure text-xl">{{ money(averagePrice()) }}</p>
+      </div>
+    </div>
+  </div>
+
+  @if (showForm()) {
+    <div class="drawer-backdrop fixed inset-0 z-50 flex justify-end bg-aicNavy/35 p-0 backdrop-blur-[2px] sm:p-3"
+         (click)="closeForm()" role="presentation">
+      <section class="drawer-panel flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl sm:rounded-2xl"
+               aria-label="Formulario de servicio" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-white px-5 py-4 sm:px-6">
+          <div>
+            <p class="code">{{ editingId() ? 'EDITAR SERVICIO' : 'NUEVO SERVICIO' }}</p>
+            <h2 class="mt-1 text-lg font-semibold text-aicNavy">
+              {{ editingId() ? 'Editar servicio' : 'Registrar servicio' }}
+            </h2>
+            <p class="mt-1 text-xs text-slate-500">El código es único. Los cambios no alteran cotizaciones previas.</p>
+          </div>
+          <button type="button" class="drawer-close" aria-label="Cerrar formulario" (click)="closeForm()">
+            <mat-icon class="!h-5 !w-5 !text-xl">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 px-5 py-5 sm:px-6">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="label" for="servicio-codigo">Código</label>
+              <input id="servicio-codigo" class="field font-mono" maxlength="40" [(ngModel)]="form.codigo"
+                     placeholder="BIM-MODELO-ARQ" />
+            </div>
+            <div>
+              <label class="label" for="servicio-nombre">Nombre</label>
+              <input id="servicio-nombre" class="field" maxlength="120" [(ngModel)]="form.nombre"
+                     placeholder="Modelado BIM arquitectónico" />
+            </div>
+            <div>
+              <label class="label" for="servicio-linea">Línea de negocio</label>
+              <select id="servicio-linea" class="field" [(ngModel)]="form.linea_negocio">
+                @for (linea of lineas; track linea.value) {
+                  <option [value]="linea.value">{{ linea.label }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="servicio-unidad">Unidad de cobro</label>
+              <select id="servicio-unidad" class="field" [(ngModel)]="form.unidad">
+                @for (unidad of unidades; track unidad.value) {
+                  <option [value]="unidad.value">{{ unidad.label }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="servicio-precio">Precio referencial (sin IGV)</label>
+              <input id="servicio-precio" type="number" min="0.01" step="0.01" class="field"
+                     [(ngModel)]="form.precio_referencial" [disabled]="!canSetPrices()" />
+              <p class="hint">Monto en PEN por {{ unitLabel(form.unidad) }}.</p>
+            </div>
+            <div>
+              <label class="label" for="servicio-detraccion">Tipo de detracción</label>
+              <select id="servicio-detraccion" class="field" [(ngModel)]="form.tipo_detraccion_id">
+                <option [ngValue]="null">Sin detracción</option>
+                @for (tipo of detracciones(); track tipo.id) {
+                  <option [ngValue]="tipo.id">
+                    {{ tipo.codigo }} · {{ (tipo.porcentaje * 100).toLocaleString('es-PE', { maximumFractionDigits: 2 }) }}%
+                  </option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="label" for="servicio-descripcion">Descripción para la cotización</label>
+              <textarea id="servicio-descripcion" rows="3" maxlength="500" class="field"
+                        [(ngModel)]="form.descripcion_para_cotizacion"
+                        placeholder="Texto que se copiará a la cotización al seleccionar este servicio."></textarea>
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm text-slate-600 sm:col-span-2">
+              <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-aicTeal focus:ring-aicTeal"
+                     [(ngModel)]="form.activo" />
+              Servicio activo (disponible para nuevas cotizaciones)
+            </label>
+          </div>
+        </div>
+
+        <div class="sticky bottom-0 flex flex-wrap gap-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          <button type="button" class="btn-primary flex-1 sm:flex-none" [disabled]="saving()" (click)="save()">
+            {{ saving() ? 'Guardando...' : 'Guardar servicio' }}
+          </button>
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancelar</button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <section class="rise panel" style="--i: 2">
+    <div class="panel-head flex-wrap gap-3">
+      <div class="flex flex-1 flex-wrap items-center gap-2">
+        <div class="relative min-w-[240px] flex-1">
+          <mat-icon class="pointer-events-none absolute left-3 top-1/2 !h-5 !w-5 -translate-y-1/2 !text-xl text-slate-400">search</mat-icon>
+          <input class="field !pl-10" aria-label="Buscar servicios"
+                 placeholder="Buscar por código, nombre, línea, unidad o detracción"
+                 [ngModel]="search()" (ngModelChange)="search.set($event); page.set(0)" />
+        </div>
+        <select class="field !w-auto" aria-label="Filtrar por línea de negocio"
+                [ngModel]="linea()" (ngModelChange)="setLinea($event)">
+          <option value="todas">Todas las líneas</option>
+          @for (item of lineas; track item.value) {
+            <option [value]="item.value">{{ item.label }}</option>
+          }
+        </select>
+      </div>
+      <p class="text-xs text-slate-500">
+        {{ filtered().length }} {{ filtered().length === 1 ? 'resultado' : 'resultados' }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3">
+      <div class="seg" role="tablist" aria-label="Estado del servicio">
+        @for (item of estados; track item.value) {
+          <button type="button" role="tab" class="seg-item" [class.is-active]="estado() === item.value"
+                  [attr.aria-selected]="estado() === item.value" (click)="setEstado(item.value)">
+            {{ item.label }}
+            <span class="seg-count">{{ counts()[item.value] }}</span>
+          </button>
+        }
+      </div>
+      @if (search() || linea() !== 'todas' || estado() !== 'todos') {
+        <button type="button" class="btn-ghost btn-sm" (click)="clearFilters()">
+          <mat-icon class="!h-4 !w-4 !text-base">filter_alt_off</mat-icon>
+          Limpiar
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="space-y-3 p-5">
+        @for (i of [1, 2, 3]; track i) { <div class="skeleton h-12"></div> }
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="px-6 py-12 text-center">
+        <span class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
+          <mat-icon class="!h-6 !w-6 !text-2xl">search_off</mat-icon>
+        </span>
+        <p class="mt-3 text-sm text-slate-500">
+          {{ counts().todos === 0 ? 'Todavía no hay servicios en el catálogo.' : 'Ningún servicio coincide con los filtros.' }}
+        </p>
+        @if (counts().todos > 0) {
+          <button type="button" class="btn-ghost btn-sm mt-4" (click)="clearFilters()">Ver todos</button>
+        }
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table class="servicios-table">
+          <thead>
+            <tr>
+              <th>
+                <button type="button" class="sort-head" (click)="setSort('codigo')">
+                  Servicio <mat-icon>{{ sortIcon('codigo') }}</mat-icon>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-head" (click)="setSort('linea_negocio')">
+                  Línea <mat-icon>{{ sortIcon('linea_negocio') }}</mat-icon>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-head" (click)="setSort('unidad')">
+                  Unidad <mat-icon>{{ sortIcon('unidad') }}</mat-icon>
+                </button>
+              </th>
+              <th class="align-right">
+                <button type="button" class="sort-head" (click)="setSort('precio_referencial')">
+                  Precio ref. (sin IGV) <mat-icon>{{ sortIcon('precio_referencial') }}</mat-icon>
+                </button>
+              </th>
+              <th>Detracción</th>
+              <th>
+                <button type="button" class="sort-head" (click)="setSort('activo')">
+                  Estado <mat-icon>{{ sortIcon('activo') }}</mat-icon>
+                </button>
+              </th>
+              @if (canManage()) { <th class="align-right">Acciones</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of paged(); track row.id) {
+              <tr [class.is-inactive]="!row.activo">
+                <td>
+                  <p class="font-medium text-aicNavy">{{ row.nombre }}</p>
+                  <p class="code">{{ row.codigo }}</p>
+                  @if (row.descripcion_para_cotizacion) {
+                    <p class="mt-0.5 line-clamp-1 text-xs text-slate-400">{{ row.descripcion_para_cotizacion }}</p>
+                  }
+                </td>
+                <td>
+                  <app-chip [tone]="lineOf(row.linea_negocio).tone" [label]="lineOf(row.linea_negocio).label" />
+                </td>
+                <td class="text-slate-600">{{ unitLabel(row.unidad) }}</td>
+                <td class="align-right figure">{{ money(row.precio_referencial) }}</td>
+                <td class="text-slate-600">{{ detraccionLabel(row) }}</td>
+                <td>
+                  <app-chip [tone]="row.activo ? 'ok' : 'neutral'" [label]="row.activo ? 'Activo' : 'Inactivo'" />
+                </td>
+                @if (canManage()) {
+                  <td class="align-right">
+                    <div class="row-actions">
+                      <button type="button" class="icon-btn" aria-label="Editar servicio" (click)="openEdit(row)">
+                        <mat-icon class="!h-5 !w-5 !text-xl">edit</mat-icon>
+                      </button>
+                      @if (row.activo) {
+                        <button type="button" class="icon-btn danger" aria-label="Desactivar servicio" (click)="deactivate(row)">
+                          <mat-icon class="!h-5 !w-5 !text-xl">block</mat-icon>
+                        </button>
+                      } @else {
+                        <button type="button" class="icon-btn" aria-label="Reactivar servicio" (click)="reactivate(row)">
+                          <mat-icon class="!h-5 !w-5 !text-xl">restart_alt</mat-icon>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+        <p class="text-xs text-slate-500">
+          Página {{ page() + 1 }} de {{ pageCount() }} · {{ filtered().length }} servicios
+        </p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-ghost btn-sm" [disabled]="page() === 0" (click)="prevPage()">
+            <mat-icon class="!h-4 !w-4 !text-base">chevron_left</mat-icon>
+            Anterior
+          </button>
+          <button type="button" class="btn-ghost btn-sm" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">
+            Siguiente
+            <mat-icon class="!h-4 !w-4 !text-base">chevron_right</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>
